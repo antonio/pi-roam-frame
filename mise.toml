@@ -1,0 +1,6 @@
+[tools]
+"aqua:jdx/hk" = "2.19.0"
+"aqua:rvben/rumdl" = "0.4.4"
+"aqua:tamasfe/taplo" = "0.10.0"
+actionlint = "1.7.12"
+yamlfmt = "0.21.0"
