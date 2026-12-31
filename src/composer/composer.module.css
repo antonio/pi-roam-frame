@@ -14,6 +14,17 @@
 	display: contents;
 }
 
+.quote {
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	padding-inline: 0.75rem;
+	min-block-size: 2.5rem;
+	background: var(--semantic-color-background-fill-primary);
+	color: var(--semantic-color-text-on-primary-fill);
+	font: var(--semantic-typography-ui-secondary);
+	cursor: pointer;
+}
+
 .details {
 	display: flex;
 	flex-direction: column;
@@ -128,7 +139,7 @@
 		display: inline;
 	}
 
-	/* At rest keep only the one-line draft, Stop and context warnings.
+	/* At rest keep only the one-line draft, Quote, Stop and context warnings.
 	 * A popup must not lose its trigger when it takes focus from the field. */
 	[data-composer-field]:has(.tools):not(:focus-within, :has([data-popup-open])) {
 		flex-direction: row;
@@ -140,8 +151,8 @@
 			max-block-size: calc(1lh + 2 * var(--composer-prompt-padding));
 		}
 
-		> :has(.tools):not(:has([data-composer-stop], [data-semantic="warning"], [data-semantic="negative"])),
-		button:not([data-composer-stop], [data-figure="context"]),
+		> :has(.tools):not(:has(.quote, [data-composer-stop], [data-semantic="warning"], [data-semantic="negative"])),
+		button:not(.quote, [data-composer-stop], [data-figure="context"]),
 		.pickers,
 		[data-composer-figures]:not(:has([data-semantic="warning"], [data-semantic="negative"])) {
 			display: none;

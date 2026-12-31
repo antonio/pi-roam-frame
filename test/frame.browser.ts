@@ -292,3 +292,59 @@ test("expand the phone editor and dismiss without sending", { timeout: 120_000 }
 	assert.equal(await browser.evaluate("document.querySelectorAll('[data-transcript-user=own]').length"), 0);
 	await browser.screenshot("previews/reading.png");
 });
+
+/** Select one sentence in the real finished answer, without relying on typography or pixel offsets. */
+async function selectSentence(browser: Browser, text: string) {
+	const body = '[data-transcript-answer="final"] [data-transcript-markdown]';
+	await browser.wait(`document.querySelector('${body}')?.textContent.includes(${JSON.stringify(text)})`);
+	await browser.evaluate(`(() => {
+		const needle = ${JSON.stringify(text)};
+		const nodes = document.createTreeWalker(document.querySelector('${body}'), NodeFilter.SHOW_TEXT);
+		while (nodes.nextNode()) {
+			const node = nodes.currentNode;
+			const start = node.data.indexOf(needle);
+			if (start < 0) continue;
+			getSelection().setBaseAndExtent(node, start, node, start + needle.length);
+			return;
+		}
+		throw new Error('Missing sentence in answer');
+	})()`);
+}
+
+for (const viewport of [DESKTOP, PHONE]) {
+	// Design, Bottom: the selected passage joins the draft without sending. One Send produces exactly one quoted reply.
+	test(`quote and send a selected sentence at ${viewport.width}px`, { timeout: 120_000 }, async (t) => {
+		const { page, browser, address } = await trial(t, viewport);
+		await page.open(address);
+		const send = "[data-coding-session] [data-composer-send]";
+		const own = '[data-transcript-user="own"]';
+		await browser.type(editor, "What does the test assume?");
+		await browser.click(send);
+		await browser.wait(
+			`document.querySelector('[data-transcript-answer="final"] [data-transcript-answer-foot]') && !document.querySelector('[data-composer-stop]')`,
+		);
+		await browser.type(editor, "Keep this draft.");
+		await browser.evaluate(`document.activeElement.blur()`);
+		const passage = "The test assumes a fixed offset from midnight.";
+		await selectSentence(browser, passage);
+		await browser.settled("[data-frame-quote]");
+		await browser.screenshot(`previews/selection-${viewport.width}.png`);
+		await browser.click("[data-frame-quote]");
+		await browser.wait(`document.activeElement.matches('${editor}')`);
+		await browser.screenshot(`previews/quote-${viewport.width}.png`);
+		assert.equal(await browser.text(editor), `Keep this draft.\n> ${passage}\n\n`);
+		assert.equal(await browser.evaluate(`document.querySelectorAll('${own}').length`), 1);
+		await browser.wait(
+			`document.querySelector('[data-composer] [data-providers-model-trigger]')?.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && document.querySelector('[data-composer] [data-figure="context"]')?.checkVisibility({ visibilityProperty: true, opacityProperty: true })`,
+		);
+		await browser.call("Input.insertText", { text: "Can we test sunrise?" });
+		await browser.click(send);
+		await browser.wait(`document.querySelector('[data-transcript]')?.innerText.includes('Checking sunrise.')`);
+		assert.equal(await browser.evaluate(`document.querySelectorAll('${own}').length`), 2);
+		assert.equal(await browser.text(`${own} [data-transcript-quoted]`), passage);
+		assert.match(
+			await browser.text(`${own}:has([data-transcript-quoted])`),
+			/Keep this draft\.[\s\S]*Can we test sunrise\?/,
+		);
+	});
+}
