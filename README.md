@@ -32,9 +32,10 @@ address for the trial instance. Do not expose an owner link publicly.
 
 ## Using Frame
 
-- **Left:** choose a project to filter Work without leaving the current
-  conversation. Use the plus beside Work to start a session there.
-  **Command palette** opens Roam's scoped commands and search. Try
+- **Left:** this checkout leaves Pi Roam's sidebar and footer in place
+  on desktop and phone. Other plugins can contribute sections as usual.
+  The older pinned preview above still replaces the sidebar.
+  **Search** opens Roam's scoped commands and search. Try
   **Rename session** with permission. The default shortcut is Cmd+K
   on macOS or Ctrl+K on other desktop platforms.
 - **Right:** see the full title, model, reasoning, context, session cost,
@@ -49,11 +50,9 @@ address for the trial instance. Do not expose an owner link publicly.
   Check typing, dictation and selection on a real device. Browser and
   keyboard toolbars belong to the host application.
 - **Personalize:** open your account menu and choose **Interface**. Reorder
-  sections using drag or the arrow buttons. Phone inherits Shared until
-  overridden; reset an order or individual visibility to inherit it again.
-  Visibility controls do not turn plugins off. The command palette, Work,
-  Projects and open views remain accessible. Pinned folds when hidden so
-  the host's Pin and Unpin commands keep working.
+  right panel sections and Add view choices using drag or the arrow buttons.
+  Phone inherits Shared until overridden; reset an order or individual
+  visibility to inherit it again. Open views remains accessible.
 
 ### Phone drawers
 
@@ -70,14 +69,13 @@ controls without a swipe. Desktop controls stay in their usual positions.
 ## Compatibility and rollback
 
 Frame uses the existing sidebar identity to preserve its preference keys.
-Keep the same account and browser storage for an upgrade. Colors and new
-session placement are personal preferences; the session order within a
-workspace is device-local. Back up important work first. Do not install two
+The native sidebar does not use Frame's color, placement or ordering
+preferences. Back up important work first. Do not install two
 sources with the same identity. Record the original source and revision,
 remove that source before installing Frame, and reverse these steps to roll
 back. Turning off a duplicate alone does not remove its identity.
 
-Check for another plugin replacing the same Coding sidebar, title bar,
+Check for another plugin replacing the same title bar,
 session strip, transcript dock or composer footer. Only one replacement
 wins for each token. Disable the other replacement before testing.
 Plugins that contribute ordinary sidebar sections or session views can

@@ -7,7 +7,6 @@ import {
 	useRegistry,
 	ViewColumn2Icon,
 } from "@earendil-works/pi-roam/v1/web";
-import { CodingRailSections } from "@earendil-works/pi-roam/v1/web/coding";
 import { preferenceSection, usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
 import { SessionParts } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useState } from "react";
@@ -64,12 +63,11 @@ function PhoneButton({ side }: { readonly side: keyof typeof phoneButtons }) {
 
 /** Both layouts can be edited from either device. Start on the layout currently in use. */
 function Interface() {
-	const rail = useRegistry(CodingRailSections);
 	const parts = useRegistry(SessionParts);
 	const text = useMessageText();
 	const narrow = useNarrowViewport();
 	const [phone, setPhone] = useState(narrow);
-	const { header, left, right, add } = catalog(rail ?? [], parts ?? [], text);
+	const { right, add } = catalog([], parts ?? [], text);
 	return (
 		<div className={styles.editor}>
 			<div className={styles.scope}>
@@ -97,10 +95,6 @@ function Interface() {
 					: "Changes apply everywhere unless overridden on Phone."}{" "}
 				Drag or use the arrows to reorder. Hiding a section keeps its commands.
 			</p>
-			{header.length > 0 && (
-				<Group title="Left panel · Header" preference={sections.header} rows={header} phone={phone} />
-			)}
-			{left.length > 0 && <Group title="Left panel" preference={sections.left} rows={left} phone={phone} />}
 			<Group title="Right panel" preference={sections.right} rows={right} phone={phone} />
 			{add.length > 0 && <Group title="Add view" preference={sections.add} rows={add} phone={phone} />}
 		</div>
