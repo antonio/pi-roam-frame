@@ -299,16 +299,28 @@ async function selectSentence(browser: Browser, text: string) {
 	await browser.wait(`document.querySelector('${body}')?.textContent.includes(${JSON.stringify(text)})`);
 	await browser.evaluate(`(() => {
 		const needle = ${JSON.stringify(text)};
-		const nodes = document.createTreeWalker(document.querySelector('${body}'), NodeFilter.SHOW_TEXT);
+		const root = document.querySelector('${body}');
+		const start = root.textContent.indexOf(needle);
+		const end = start + needle.length;
+		const nodes = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+		const range = document.createRange();
+		let offset = 0;
 		while (nodes.nextNode()) {
 			const node = nodes.currentNode;
-			const start = node.data.indexOf(needle);
-			if (start < 0) continue;
-			getSelection().setBaseAndExtent(node, start, node, start + needle.length);
-			return;
+			const next = offset + node.length;
+			if (offset <= start && start < next) range.setStart(node, start - offset);
+			if (offset < end && end <= next) {
+				range.setEnd(node, end - offset);
+				const selection = getSelection();
+				selection.removeAllRanges();
+				selection.addRange(range);
+				return;
+			}
+			offset = next;
 		}
 		throw new Error('Missing sentence in answer');
 	})()`);
+	assert.equal(await browser.evaluate("getSelection().toString()"), text);
 }
 
 for (const viewport of [DESKTOP, PHONE]) {
