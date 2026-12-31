@@ -235,3 +235,8 @@
 	color: inherit;
 	text-decoration: none;
 }
+
+/* Chrome hides titles narrower than 4rem. Reserve that minimum only for the recovery link. */
+[data-standalone-phone-bar] [data-title-bar-slot="title"]:has(.title a) {
+	min-inline-size: 4rem;
+}

@@ -92,12 +92,15 @@ function Bar(model: TitleBarViewProps) {
 	const { BuiltIn, items, account } = model;
 	const tools = items.find((item) => item.id === itemId);
 	const [left] = usePreference(phoneButtons.left);
-	const phoneRail = model.form === "phone" && items.some((item) => item.id === RailOpenItem);
+	const phoneRail = model.form === "phone" ? items.find((item) => item.id === RailOpenItem) : undefined;
+	// Roam moves an item's live container into the row. Omitting an already placed item doesn't detach it.
+	const parked = tools && !left ? phoneRail : undefined;
 	if (!tools && !phoneRail) return <BuiltIn {...model} />;
 	return (
 		<BuiltIn
 			{...model}
-			items={items.filter((item) => item !== tools && !(phoneRail && tools && !left && item.id === RailOpenItem))}
+			items={items.filter((item) => item !== tools && item !== parked)}
+			home={parked ? <span hidden>{parked.node}</span> : model.home}
 			account={
 				<>
 					{tools?.node}
