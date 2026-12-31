@@ -6,6 +6,7 @@ import { after, before, type TestContext, test } from "node:test";
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import { DocumentKind } from "@earendil-works/pi-roam/v1/markdown-documents";
+import { ServerRuntime } from "@earendil-works/pi-roam/v1/server";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	type Browser,
@@ -382,4 +383,95 @@ test("hide Pinned without disabling Pin session", { timeout: 120_000 }, async (t
 	await browser.click("[data-frame-reveal-pins]");
 	await browser.settled("[data-coding-pinned-item]");
 	assert.match(await browser.text("[data-coding-pinned-item]"), /Review schedule/);
+});
+
+// A separate plugin appears through the host registry. A phone-only hide survives reload and resetting it restores inheritance.
+test("an installed section follows phone preferences across reloads", { timeout: 120_000 }, async (t) => {
+	const { page, browser, address } = await trial(t, DESKTOP);
+	const dir = join(page.server.userRoot, "garden");
+	await cp("test/fixture", dir, { recursive: true });
+	await symlink(join(process.cwd(), "node_modules"), join(dir, "node_modules"), "junction");
+	assert.equal((await page.server.apply(ctx)).stopped, undefined);
+	await page.open(address);
+	await browser.settled("[data-trial-apps]");
+	const runtime = (await page.server.host.registry(ServerRuntime, ctx)).value;
+	/** Flip the actual optional contribution without restarting the page. */
+	async function switchFixture(on: boolean) {
+		const change = await runtime.plugins.change(
+			{ kind: "switch", request: { plugins: [ids.plugin("fixture.garden")], on } },
+			ctx,
+		);
+		assert.equal(change.kind, "delivered");
+	}
+	await switchFixture(false);
+	await browser.wait("!document.querySelector('[data-trial-apps]')");
+	await switchFixture(true);
+	await browser.settled("[data-trial-apps]");
+	await browser.click("[data-title-bar] [data-account]");
+	await browser.click('[data-me-section="interface"]');
+	const phone = "button[aria-pressed]";
+	const label = 'section[aria-label="Left panel"][aria-busy="false"] [data-part="fixture.garden.apps"]';
+	await browser.settled(`${label} input`);
+	await browser.evaluate(
+		`[...document.querySelectorAll('${phone}')].find(button => button.textContent === 'Phone').focus()`,
+	);
+	await browser.enter();
+	await browser.wait(
+		`[...document.querySelectorAll('${phone}')].some(b=>b.textContent==='Phone' && b.ariaPressed==='true')`,
+	);
+	await browser.click(`${label} input`);
+	await browser.wait(`document.querySelector('${label} input:not(:checked)')`);
+	await browser.screenshot("previews/settings.png");
+	await page.open(address);
+	await browser.settled("[data-trial-apps]");
+	await browser.size(PHONE);
+	await browser.click("[data-coding-rail-open]");
+	await browser.settled("[data-frame-project-picker]");
+	assert.equal(await browser.evaluate("document.querySelector('[data-trial-apps]')===null"), true);
+	await page.open(address);
+	await browser.click("[data-title-bar] [data-account]");
+	await browser.click('[data-me-section="interface"]');
+	const reset = `${label} [aria-label="Reset fixture.garden.apps visibility"]`;
+	await browser.wait(
+		`document.querySelector('${reset}') && !document.getAnimations().some(a=>a.playState==='running' && a.effect?.getTiming().iterations!==Infinity)`,
+	);
+	await browser.evaluate(`document.querySelector('${reset}').scrollIntoView({block:'center'})`);
+	await browser.settled(reset);
+	await browser.screenshot("previews/phone-settings.png");
+	await browser.click(reset);
+	await browser.screenshot("previews/reset.png");
+	await browser.wait(`document.querySelector('${label} input:checked')`);
+	await page.open(address);
+	await browser.click("[data-coding-rail-open]");
+	await browser.settled("[data-trial-apps]");
+	assert.equal(await browser.text("[data-trial-apps]"), "Applications");
+	await browser.settled("[data-coding-drawer]");
+	const palette = await browser.box(".frame-palette [data-command-menu-button]");
+	assert.ok(palette.x >= 0 && palette.x + palette.width <= PHONE.width, "the entire command button must be on screen");
+	await browser.screenshot("previews/left.png");
+});
+
+// Repeated selections from one answer preserve both passages and the intervening question without auto-submission.
+test("two selections stay separate in one phone draft", { timeout: 120_000 }, async (t) => {
+	const { page, browser, address } = await trial(t, PHONE);
+	await page.open(address);
+	await browser.type(editor, "Explain the timer.");
+	await browser.click("[data-composer-send]");
+	await browser.wait(
+		"document.querySelector('[data-transcript-answer=final] [data-transcript-answer-foot]') && !document.querySelector('[data-composer-stop]')",
+	);
+	await browser.evaluate("document.activeElement.blur()");
+	const first = "The timer starts at dawn.";
+	const second = "a fixed offset from midnight.";
+	await selectSentence(browser, first);
+	await browser.click("[data-frame-quote]");
+	await browser.wait(`document.activeElement.matches('${editor}')`);
+	await browser.call("Input.insertText", { text: "Which time zone?" });
+	await browser.evaluate("document.activeElement.blur()");
+	await selectSentence(browser, second);
+	await browser.click("[data-frame-quote]");
+	await browser.wait(`document.activeElement.matches('${editor}')`);
+	assert.equal(await browser.text(editor), `> ${first}\n\nWhich time zone?\n> ${second}\n\n`);
+	assert.equal(await browser.evaluate("document.querySelectorAll('[data-transcript-user=own]').length"), 1);
+	await browser.screenshot("previews/two-passages.png");
 });
