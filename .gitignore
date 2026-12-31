@@ -1,1 +1,6 @@
 !/mise.toml
+node_modules
+.stryker-tmp/
+coverage/
+.ruff_cache/
+.rumdl_cache/

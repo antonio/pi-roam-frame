@@ -1,0 +1,16 @@
+# Check exceptions in TypeScript and JavaScript (error): an oxlint directive may switch off only
+# named rules on one line and must give a reason, as `// oxlint-disable-next-line <rule>[, <rule>] --
+# <reason>` or `// oxlint-disable-line <rule> -- <reason>`. Range and file-wide directives,
+# directives without a rule or a reason, and eslint-* directives (which .oxlintrc.json tells oxlint
+# to ignore) are reported. sgconfig.yml parses JavaScript files as TypeScript, so this rule covers
+# both.
+id: lint-exception-ts
+language: typescript
+severity: error
+message: A check exception must switch off named rules on one line and give a reason.
+note: Fix the code first. If a rule is wrong for this line, write `// oxlint-disable-next-line <rule> -- <reason>`.
+rule:
+  kind: comment
+  regex: ^(//|/\*)\s*(oxlint|eslint)-(disable|enable)
+  not:
+    regex: ^//\s*oxlint-disable-(next-)?line\s+[\w@/-]+(\s*,\s*[\w@/-]+)*\s+--\s+\S

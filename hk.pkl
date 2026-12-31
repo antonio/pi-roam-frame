@@ -2,6 +2,29 @@ amends "package://github.com/jdx/hk/releases/download/v2.19.0/hk@2.19.0#/Config.
 import "package://github.com/jdx/hk/releases/download/v2.19.0/hk@2.19.0#/Builtins.pkl"
 
 local formatters = new Mapping<String, Step> {
+  ["biome_format"] {
+    glob = sources
+    exclude = "package-lock.json"
+    check = new CommandSpec { command = "biome format {{files}}"; effect = "read" }
+    fix = new CommandSpec { command = "biome format --write {{files}}"; effect = "write" }
+    tests {
+      // Formatting must not apply a lint fix.
+      ["format without replacing var"] {
+        tmpdir = true
+        run = "fix"
+        write { ["sample.ts"] = "var x=1" }
+        expect { files { ["sample.ts"] = "var x = 1;\n" } }
+      }
+      // Bad spacing must fail the read-only check too.
+      ["reject unformatted CSS"] {
+        tmpdir = true
+        write { ["bad.css"] = "a{color:red}\n" }
+        expect { code = 1 }
+      }
+    }
+  }
+  ["ruff_format"] = Builtins.ruff_format
+  ["shfmt"] = Builtins.shfmt
   ["rumdl_format"] = (Builtins.rumdl_format) {
     // rumdl fmt also repairs lint findings by default. Limit both paths to blank lines.
     local const spacing = "rumdl fmt --enable MD012,MD022,MD031,MD032,MD047"
@@ -24,12 +47,18 @@ local formatters = new Mapping<String, Step> {
   ["yamlfmt"] = Builtins.yamlfmt
 }
 
+// Dropping a builtin's fixer also drops its fixer fixtures; keep every check fixture.
+local function readOnly(step: Step) = (step) {
+  fix = null
+  tests = step.tests.toMap().filter((_, test) -> test.run != "fix").toMapping()
+}
+
 local checks = (formatters) {
-  ["rumdl"] = (Builtins.rumdl) { fix = null }
-  ["taplo"] = (Builtins.taplo) { fix = null }
-  ["actionlint"] = (Builtins.actionlint) { fix = null }
-  ["trailing_whitespace"] = (Builtins.trailing_whitespace) { fix = null }
-  ["newlines"] = (Builtins.newlines) { fix = null }
+  ["rumdl"] = readOnly(Builtins.rumdl)
+  ["taplo"] = readOnly(Builtins.taplo)
+  ["actionlint"] = readOnly(Builtins.actionlint)
+  ["trailing_whitespace"] = readOnly(Builtins.trailing_whitespace)
+  ["newlines"] = readOnly(Builtins.newlines)
   ["hk_config"] {
     glob = "hk.pkl"
     check = new CommandSpec { command = "hk validate"; effect = "read" }
@@ -47,10 +76,232 @@ local checks = (formatters) {
       }
     }
   }
+  ["biome_lint"] {
+    glob = sources
+    exclude = "package-lock.json"
+    check = new CommandSpec { command = "biome lint {{files}}"; effect = "read" }
+    tests {
+      // A debugger statement is a lint error even when formatted.
+      ["reject a debugger statement"] {
+        tmpdir = true
+        write { ["sample.ts"] = "debugger;\n" }
+        expect { code = 1 }
+      }
+      // A valid export needs no exception.
+      ["accept an export"] {
+        tmpdir = true
+        write { ["sample.ts"] = "export const x = 1;\n" }
+      }
+    }
+  }
+  ["ox_lint"] = readOnly(Builtins.ox_lint)
+  ["ruff"] = readOnly(Builtins.ruff)
+  ["shellcheck"] = readOnly(Builtins.shellcheck)
+  ["lint_exceptions"] {
+    glob = List("**/*.js", "**/*.mjs", "**/*.cjs", "**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts")
+    check = new CommandSpec { command = ".config/hk/ast-grep/lint-exceptions {{files}}"; effect = "read" }
+    diagnostic_format = "sarif"
+    tests {
+      // An exception without a reason is reported.
+      ["rejects undocumented suppression"] = exceptionTest("// oxlint-disable-next-line no-debugger\ndebugger;", 1)
+      // A TSX exception after JSX is reported at its file.
+      ["rejects TSX suppression after JSX"] = tsxExceptionTest()
+      // A one-line exception with a reason passes.
+      ["accepts documented suppression"] = exceptionTest("// oxlint-disable-next-line no-debugger -- local diagnostics\ndebugger;", 0)
+    }
+  }
+  ["test_smells"] {
+    glob = List("**/*.browser.ts", "**/*.test.ts", "**/*.test.tsx", "**/*.test.js", "**/*.test.mjs")
+    check = new CommandSpec { command = ".config/hk/ast-grep/test-smells reliable {{files}}"; effect = "read" }
+    diagnostic_format = "gcc"
+    tests {
+      // An assertion-free test is reported.
+      ["rejects an assertion-free test"] = smellTest("test(\"empty\", () => { const x = 1; });", 1)
+      // An assertion-free TSX test with JSX is reported at its file.
+      ["rejects assertion-free TSX with JSX"] = tsxSmellTest()
+      // Neither a focused test nor a skipped options object belongs in a passing run.
+      ["reject a focused test"] = smellTest("it.only(\"one\", () => assert.equal(1, 1));", 1)
+      // An ordinary test call can also ask the runner to skip it.
+      ["reject skip options"] = smellTest("test(\"one\", { skip: true }, () => assert.equal(1, 1));", 1)
+      // An exact assertion passes the test-smell check.
+      ["accepts an asserting test"] = smellTest("test(\"checks\", () => { assert.equal(1, 1); });", 0)
+    }
+  }
+  ["test_smells_heuristic"] {
+    glob = List("**/*.browser.ts", "**/*.test.ts", "**/*.test.tsx", "**/*.test.js", "**/*.test.mjs")
+    check = new CommandSpec { command = ".config/hk/ast-grep/test-smells heuristic {{files}}"; effect = "read" }
+    diagnostic_format = "gcc"
+    allow_failure = true
+    tests {
+      // A truthiness assertion is reported by the warning check.
+      ["warns on a loose assertion"] = smellTest("test(\"loose\", () => { assert.ok(value); });", 1)
+      // An exact assertion produces no warning.
+      ["accepts an exact assertion"] = smellTest("test(\"exact\", () => { assert.equal(1, 1); });", 0)
+    }
+  }
+  ["typecheck"] {
+    glob = List("**/*.ts", "**/*.tsx", "**/tsconfig.json", "package.json", "package-lock.json")
+    check = new CommandSpec { command = "mise run typecheck"; effect = "read" }
+    tests {
+      // A string assigned to a number is rejected by TypeScript.
+      ["rejects a type error"] = typecheckTest("const n: number = \"wrong\";", 2)
+      // A number assigned to a number passes TypeScript.
+      ["accepts valid types"] = typecheckTest("const n: number = 1;", 0)
+    }
+  }
+  ["test"] {
+    glob = List("**/*.ts", "**/*.tsx", "package.json", "package-lock.json")
+    check = new CommandSpec { command = "mise run test"; effect = "read" }
+    tests {
+      // The second browser reporter must fail even when Node considers the skipped run successful.
+      ["reject all browser tests skipped"] = browserTest("test.skip", 1)
+      // The guard may not turn a real pass into a failure.
+      ["accept a browser pass"] = browserTest("test", 0)
+      // A failing node:test assertion fails the test task.
+      ["reports a failed assertion"] = runTest("assert.equal(1, 2)", 1)
+      // A passing node:test assertion passes the test task.
+      ["accepts a passing assertion"] = runTest("assert.equal(1, 1)", 0)
+    }
+  }
+  ["plugin"] {
+    glob = List("**/*.ts", "**/*.tsx", "**/*.css", "plugin.json", "package.json", "package-lock.json", "README.md")
+    check = new CommandSpec { command = "mise run plugin"; effect = "read" }
+    tests {
+      // An ordinary flat plugin with one web facet must pass the installed host's validator.
+      ["accept a web facet"] {
+        tmpdir = true
+        before = linkTools
+        write {
+          ["mise.toml"] = read("mise.toml").text
+          ["package.json"] = #"{"type":"module","name":"sample","version":"1.0.0","peerDependencies":{"@earendil-works/pi-roam":"^1.12.0"}}"#
+          ["plugin.json"] = #"{"name":"sample.ui","title":"Sample","version":"1.0.0","description":"A plugin."}"#
+          ["README.md"] = "# Sample\n\nA plugin with a web facet.\n"
+          ["plugin.ts"] = "import { plugin } from '@earendil-works/pi-roam/v1';\nexport const sample = plugin(\"sample.ui\");\n"
+          ["web.tsx"] = "import { defineFacet } from '@earendil-works/pi-roam/v1'; export default defineFacet(() => {});"
+        }
+      }
+      // With no facet the host cannot find a plugin to validate.
+      ["reject a missing facet"] {
+        tmpdir = true
+        before = linkTools
+        write {
+          ["mise.toml"] = read("mise.toml").text
+          ["package.json"] = "{}\n"
+        }
+        expect { code = 1 }
+      }
+    }
+  }
+  ["mutation"] {
+    glob = List("src/**/*.ts", "src/**/*.tsx", "plugin.ts", "server.ts", "web.tsx")
+    profiles = List("slow")
+    allow_failure = true
+    check = new CommandSpec { command = "mise run mutation"; effect = "write" }
+    tests {
+      // The mutation runner must not fall back to the entire project for a tooling-only change.
+      ["skip when no source changed"] {
+        files = List("src/sample.ts")
+        tmpdir = true
+        before = "git init -q -b main && git -c user.name=test -c user.email=test@example.com commit --allow-empty -qm baseline"
+        write {
+          ["mise.toml"] = read("mise.toml").text
+          [".config/hk/mutate.ts"] = read(".config/hk/mutate.ts").text
+          [".config/hk/mutation-targets.ts"] = read(".config/hk/mutation-targets.ts").text
+        }
+      }
+    }
+  }
 }
+
+local sources = List("**/*.ts", "**/*.tsx", "**/*.css", "**/*.json")
+local linkTools = "ln -s \"$FRAME_MODULES\" node_modules"
 
 hooks {
   ["check"] { steps = checks }
   ["pre-push"] { steps = checks }
   ["fix"] { fix = true; steps = formatters }
+}
+
+// Sandboxed inputs exercise the same wrapper and ast-grep rules as the repository.
+local function exceptionTest(body: String, expectedCode: Int): StepTest = new {
+  tmpdir = true
+  fixture = ".config/hk/ast-grep"
+  before = "mkdir -p .config/hk/ast-grep && mv sgconfig.yml rules utils lint-exceptions test-smells .config/hk/ast-grep/"
+  write { ["sample.ts"] = "\(body)\n" }
+  expect {
+    code = expectedCode
+    when (expectedCode == 1) {
+      diagnostics { new { path = "sample.ts"; severity = "error" } }
+    }
+  }
+}
+
+// The fixture contains one node:test case; expectedCode names the wrapper's outcome.
+local function smellTest(body: String, expectedCode: Int): StepTest = new {
+  tmpdir = true
+  fixture = ".config/hk/ast-grep"
+  before = "mkdir -p .config/hk/ast-grep && mv sgconfig.yml rules utils lint-exceptions test-smells .config/hk/ast-grep/"
+  write { ["sample.test.ts"] = "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\n\(body)\n" }
+  expect { code = expectedCode }
+}
+
+// Runs the actual mise typecheck task against a sandboxed TypeScript file.
+local function typecheckTest(body: String, expectedCode: Int): StepTest = new {
+  tmpdir = true
+  write {
+    ["mise.toml"] = read("mise.toml").text
+    [".config/hk/tsconfig.json"] = "{\"include\": [\"../../sample.ts\"]}\n"
+    ["tsconfig.json"] = "{\"compilerOptions\": {\"strict\": true, \"noEmit\": true}, \"include\": [\"sample.ts\"]}\n"
+    ["sample.ts"] = "\(body)\n"
+  }
+  expect { code = expectedCode }
+}
+
+// Runs the actual test task with an isolated assertion.
+local function runTest(assertion: String, expectedCode: Int): StepTest = new {
+  tmpdir = true
+  before = linkTools
+  write {
+    ["mise.toml"] = read("mise.toml").text
+    ["package.json"] = read("package.json").text
+    ["test/sample.test.ts"] = "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\ntest(\"case\", () => { \(assertion); });\n"
+  }
+  expect { code = expectedCode }
+}
+
+// The TSX parser must still find an invalid suppression after JSX.
+local function tsxExceptionTest(): StepTest = new {
+  tmpdir = true
+  fixture = ".config/hk/ast-grep"
+  before = "mkdir -p .config/hk/ast-grep && mv sgconfig.yml rules utils lint-exceptions test-smells .config/hk/ast-grep/"
+  write { ["sample.tsx"] = "const node = <div>Hello<span>there</span></div>;\n// oxlint-disable-next-line no-debugger\ndebugger;\n" }
+  expect {
+    code = 1
+    diagnostics { new { path = "sample.tsx"; severity = "error" } }
+  }
+}
+
+// A TSX test containing JSX still fails when it makes no assertion.
+local function tsxSmellTest(): StepTest = new {
+  tmpdir = true
+  fixture = ".config/hk/ast-grep"
+  before = "mkdir -p .config/hk/ast-grep && mv sgconfig.yml rules utils lint-exceptions test-smells .config/hk/ast-grep/"
+  write { ["sample.test.tsx"] = "import { test } from \"node:test\";\ntest(\"case\", () => { const node = <div>Hello<span>there</span></div>; console.log(node); });\n" }
+  expect {
+    code = 1
+    diagnostics { new { path = "sample.test.tsx"; severity = "error"; rule = "js-test-no-assertion-tsx" } }
+  }
+}
+
+// Exercise the browser reporter with Node's real pass/skip events, without launching a browser.
+local function browserTest(call: String, expectedCode: Int): StepTest = new {
+  tmpdir = true
+  before = linkTools
+  write {
+    ["mise.toml"] = read("mise.toml").text.replaceAll("npm test", "npm run test:browser")
+    ["package.json"] = read("package.json").text.replaceAll("*.browser.ts", "*.test.ts")
+    [".config/hk/browser-results.ts"] = read(".config/hk/browser-results.ts").text
+    ["test/sample.test.ts"] = "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\n\(call)('case', () => assert.equal(1, 1));\n"
+  }
+  expect { code = expectedCode }
 }

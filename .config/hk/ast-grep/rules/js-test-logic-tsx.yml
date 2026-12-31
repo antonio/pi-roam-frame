@@ -1,0 +1,61 @@
+# Heuristic smell (warning): branching or looping in a test can carry the same bug as the code
+# under test. Assertion guards (`if (...) assert.fail(...)` or `throw`) and table loops that
+# assert or run subtests are not reported. Treat findings as review leads.
+id: js-test-logic-tsx
+language: tsx
+severity: warning
+message: Logic in a test that is neither an assertion guard nor a table loop; it can hide the same bug as the code.
+note: Prefer fixed inputs and expected values from the requirement; keep branching out of tests.
+rule:
+  all:
+    # Only the test's own body: logic in helpers, fakes and cleanup callbacks defined inside
+    # the test is not reported.
+    - inside:
+        any:
+          - kind: arrow_function
+          - kind: function_expression
+        stopBy:
+          any:
+            - kind: arrow_function
+            - kind: function_expression
+            - kind: function_declaration
+            - kind: method_definition
+        inside:
+          kind: arguments
+          inside:
+            matches: test-call-tsx
+    - any:
+        - all:
+            - kind: if_statement
+            # An assertion guard fails the test in its branch; an assertion that runs only
+            # under a condition is still reported.
+            - not:
+                has:
+                  field: consequence
+                  stopBy: end
+                  any:
+                    - kind: throw_statement
+                    - all:
+                        - kind: call_expression
+                        - has:
+                            field: function
+                            regex: ^([A-Za-z_$][A-Za-z0-9_$]*\.)?assert\.fail$
+        - all:
+            - any:
+                - kind: for_statement
+                - kind: for_in_statement
+                - kind: while_statement
+                - kind: do_statement
+            - not:
+                has:
+                  field: body
+                  stopBy: end
+                  any:
+                    - matches: assertion-call-tsx
+                    - matches: test-call-tsx
+        - all:
+            - kind: switch_statement
+            - not:
+                has:
+                  stopBy: end
+                  matches: assertion-call-tsx

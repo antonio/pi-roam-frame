@@ -7,11 +7,44 @@ permissions:
 jobs:
   checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - name: List check exceptions
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -o pipefail
+          python3 .config/hk/list-check-exceptions.py "$BASE" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
         with:
           cache: false
-      - run: mise exec -- hk check --all
+      - run: mise exec -- npm ci
+      - run: mise exec -- hk check --all --skip-step test_smells_heuristic
+      - name: List warnings in changed files
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -o pipefail
+          mise exec -- hk check --from-ref "$BASE" --to-ref HEAD --step test_smells_heuristic --format json |
+            python3 .config/hk/list-hk-warnings.py | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Run component tests in the runner's Chrome
+        timeout-minutes: 8
+        run: |
+          CHROMIUM_BIN=$(command -v google-chrome)
+          export CHROMIUM_BIN
+          "$CHROMIUM_BIN" --version
+          mise exec -- npm run test:browser
+      - name: Sample changed lines with Stryker
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          MUTATION_BASE: ${{ github.event.pull_request.base.sha }}
+        run: mise exec -- hk check --all --profile slow --step mutation

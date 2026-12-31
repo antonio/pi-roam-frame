@@ -1,0 +1,30 @@
+# Reliable smell (error): a skipped or unfinished test never runs, and a focused one stops the
+# others from running.
+id: js-test-skipped
+language: typescript
+severity: error
+message: Skipped, focused or unfinished test left in.
+note: Remove .skip, .only and .todo before committing.
+rule:
+  kind: call_expression
+  any:
+    - has:
+        field: function
+        regex: ^(test|it|describe|suite|[A-Za-z_$][A-Za-z0-9_$]*\.test|t|context)\.(skip|only|todo)$
+    - all:
+        - has:
+            field: function
+            regex: ^(test|it|describe|suite|[A-Za-z_$][A-Za-z0-9_$]*\.test)$
+        - has:
+            field: arguments
+            has:
+              kind: object
+              has:
+                kind: pair
+                has:
+                  field: key
+                  regex: ^(skip|only|todo)$
+                not:
+                  has:
+                    field: value
+                    regex: ^false$

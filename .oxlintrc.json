@@ -1,0 +1,45 @@
+// oxlint configuration for hk's ox_lint step. It keeps oxlint's default correctness rules and adds
+// rules that stop code from defeating the type checker or hiding errors. The type-aware rules need
+// type information from tsconfig.json, which oxlint-tsgolint (pinned in mise.toml)
+// provides. An exception covers one line and names the rule with a reason, as
+// `// oxlint-disable-next-line <rule> -- <reason>`; hk's lint_exceptions step rejects other forms.
+{
+	"options": {
+		"typeAware": true,
+		// Only oxlint's own directives switch rules off, so lint_exceptions sees every exception.
+		"respectEslintDisableDirectives": false,
+		"reportUnusedDisableDirectives": "error"
+	},
+	"rules": {
+		"typescript/no-explicit-any": "error",
+		"typescript/no-non-null-assertion": "error",
+		"typescript/no-unsafe-type-assertion": "error",
+		// Every member of a union needs its own case; a default case does not count.
+		"typescript/switch-exhaustiveness-check": "error",
+		"typescript/no-deprecated": "error",
+		// `@ts-ignore` and `@ts-nocheck` are banned; `@ts-expect-error` needs a description.
+		"typescript/ban-ts-comment": "error",
+		// An empty block, such as a `catch` that swallows an error, needs a comment saying why.
+		"no-empty": "error",
+		// node:test's test() and describe() return promises the runner tracks, so they need no await.
+		"typescript/no-floating-promises": [
+			"error",
+			{
+				"allowForKnownSafeCalls": [
+					{
+						"from": "package",
+						"package": "node:test",
+						"name": ["test", "it", "describe", "suite"]
+					}
+				]
+			}
+		],
+		// Type-aware correctness rules that typeAware turns on by default. They are not part of these
+		// checks yet.
+		"typescript/no-base-to-string": "off",
+		"typescript/no-misused-spread": "off",
+		"typescript/require-array-sort-compare": "off",
+		"typescript/restrict-template-expressions": "off",
+		"typescript/unbound-method": "off"
+	}
+}

@@ -1,0 +1,8 @@
+# A node:test test or subtest: `test(...)`, `it(...)` or `t.test(...)`.
+id: test-call-tsx
+language: tsx
+rule:
+  kind: call_expression
+  has:
+    field: function
+    regex: ^(test|it|[A-Za-z_$][A-Za-z0-9_$]*\.test)$

@@ -1,0 +1,151 @@
+import assert from "node:assert/strict";
+import { cp, mkdtemp, rm, symlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, type TestContext, test } from "node:test";
+import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/pi-roam/v1";
+import { Project } from "@earendil-works/pi-roam/v1/coding";
+import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import {
+	type Browser,
+	DESKTOP,
+	ids,
+	openPage,
+	owner,
+	PHONE,
+	TEST_MODEL_PROVIDER,
+	testModelProvider,
+	thingsStore,
+	type Viewport,
+} from "@earendil-works/pi-roam/v1/testing";
+
+// Install the facets as a user plugin. Keep the repository's package metadata and test runner outside the plugin root.
+const root = await mkdtemp(join(tmpdir(), "frame-trial-"));
+const plugin = join(root, "frame");
+before(async () => {
+	for (const file of ["plugin.json", "plugin.ts", "server.ts", "web.tsx", "src"]) {
+		await cp(file, join(plugin, file), { recursive: true });
+	}
+	await symlink(join(process.cwd(), "node_modules"), join(plugin, "node_modules"), "junction");
+});
+after(() => rm(root, { recursive: true, force: true }));
+
+const editor = '[data-coding-session] [data-message][contenteditable="true"]';
+
+/** An owner, a real project in the host's temporary home and a scripted model. No external account or shared session. */
+async function trial(t: TestContext, viewport: Viewport) {
+	const page = await openPage({ plugins: [plugin, TEST_MODEL_PROVIDER], as: owner, viewport }, ctx);
+	const { server, browser } = page;
+	t.after(async () => {
+		await page.close(ctx);
+		assert.deepEqual(browser.errors, []);
+		assert.deepEqual(server.errors, []);
+	});
+	const store = await thingsStore(server.host, ctx);
+	const by = { kind: page.as.kind, person: page.as.person };
+	const provider = await testModelProvider(
+		server,
+		{
+			workspace: store.pi,
+			by: page.as,
+			script: ["The timer starts at dawn. The test assumes a fixed offset from midnight.", "Checking sunrise."],
+		},
+		ctx,
+	);
+	const project = await store.makeWorkspace(
+		{
+			workspace: store.pi,
+			kind: Project.name,
+			name: "Garden",
+			input: { folder: ids.folder(server.home) },
+			by,
+		},
+		ctx,
+	);
+	const session = await store.makeWorkspace(
+		{
+			workspace: project,
+			kind: SessionWorkspace.name,
+			name: "Review schedule",
+			input: { model: { provider, model: "faux-1", thinking: "off" } },
+			by,
+		},
+		ctx,
+	);
+	const address = `/w/${store.pi}/${project}/${session}?app=pi.coding.app`;
+	return { page, browser, store, by, project, session, address };
+}
+
+/** Use the root menu and its Rename page. A stale command scope must not rename a different session. */
+async function rename(browser: Browser) {
+	await browser.click(".frame-palette [data-command-menu-button]");
+	await browser.type("[data-command-menu] input", "Rename session");
+	await browser.click('[data-command-row="Rename session"]');
+	await browser.wait(
+		`document.querySelector('[data-command-menu]')?.textContent.includes('New name for “Review schedule”')`,
+	);
+	await browser.type("[data-command-menu] input", "Review sunrise");
+	await browser.click('[data-command-row="Rename to “Review sunrise”"]');
+	await browser.wait(`!document.querySelector('[data-command-menu]')`);
+}
+
+// Design, Left: selecting a project changes Work, not the route. Opening a row then renaming updates Work and the phone title.
+test(
+	"Work opens the selected project's session and its command palette renames it",
+	{ timeout: 120_000 },
+	async (t) => {
+		const { page, browser, store, by, project, session } = await trial(t, DESKTOP);
+		const other = await store.makeWorkspace(
+			{
+				workspace: store.pi,
+				kind: Project.name,
+				name: "Orchard",
+				input: { folder: ids.folder(page.server.home) },
+				by,
+			},
+			ctx,
+		);
+		await store.makeWorkspace(
+			{ workspace: other, kind: SessionWorkspace.name, name: "Plant pears", input: {}, by },
+			ctx,
+		);
+		await page.open("/?app=pi.coding.app");
+		await browser.click(`[data-project-choice="${other}"] [data-coding-row]`);
+		await browser.wait(`document.querySelector('.frame-work')?.innerText.includes('Plant pears')`);
+		const address = await browser.evaluate<string>("location.href");
+		await browser.click(`[data-project-choice="${project}"] [data-coding-row]`);
+		const row = `.frame-work [data-coding-row="${session}"]`;
+		await browser.wait(`document.querySelector('${row}')?.innerText.includes('Review schedule')`);
+		assert.equal(await browser.evaluate("location.href"), address);
+		assert.doesNotMatch(await browser.text(".frame-work"), /Plant pears/);
+		assert.match(await browser.text(".frame-palette"), /Command palette/);
+		await browser.click(row);
+		await browser.click(editor);
+		assert.equal(
+			await browser.evaluate(`document.querySelector('[data-coding-session]').dataset.codingSession`),
+			session,
+		);
+		await rename(browser);
+		await browser.wait(`document.querySelector('${row}')?.innerText.includes('Review sunrise')`);
+		await browser.size(PHONE);
+		await browser.wait(`document.querySelector('[data-title-bar]')?.innerText.includes('Review sunrise')`);
+	},
+);
+
+// Design, Left: opening commands from the phone drawer dismisses only the drawer, retaining the active session's Rename.
+test("phone command palette keeps the active session", { timeout: 120_000 }, async (t) => {
+	const { page, browser, address, session } = await trial(t, PHONE);
+	await page.open(address);
+	await browser.settled(editor);
+	await browser.click("[data-coding-rail-open]");
+	await browser.settled("[data-coding-drawer] [data-frame-project-picker]");
+	await browser.wait(`document.querySelector('[data-frame-project-picker]')?.textContent === 'Garden'`);
+	assert.equal(await browser.text("[data-frame-project-picker]"), "Garden");
+	await rename(browser);
+	await browser.wait(`document.querySelector('[data-title-bar]')?.innerText.includes('Review sunrise')`);
+	assert.equal(await browser.evaluate(`document.querySelector('[data-coding-drawer]') === null`), true);
+	await browser.click("[data-coding-rail-open]");
+	await browser.wait(
+		`document.querySelector('[data-coding-drawer] .frame-work [data-coding-row="${session}"]')?.innerText.includes('Review sunrise')`,
+	);
+});

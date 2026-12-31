@@ -1,0 +1,10 @@
+# ast-grep configuration for the checks hk.pkl runs with ast-grep: the test-smell checks on node:test
+# test files, and the check-exception rule (lint-exception-ts) on all JavaScript and TypeScript
+# files. The rules are written for TypeScript; JavaScript files are parsed as TypeScript too, so
+# one set of rules covers both. The -tsx copies use the TSX parser for JSX syntax.
+ruleDirs:
+  - rules
+utilDirs:
+  - utils
+languageGlobs:
+  typescript: ["*.js", "*.mjs", "*.cjs"]
