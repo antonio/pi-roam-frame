@@ -3,7 +3,7 @@ import { Components, componentOf, SearchIcon, useMessageText } from "@earendil-w
 import { messages as chromeMessages } from "@earendil-works/pi-roam/v1/web/chrome";
 import { RailFootView, type RailModel, RailView } from "@earendil-works/pi-roam/v1/web/coding";
 import { preferenceView } from "@earendil-works/pi-roam/v1/web/preferences";
-import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { SessionPlacementPicker, SidebarColorPicker, useSidebarColors } from "./colors.tsx";
 import { SidebarFoot } from "./foot.tsx";
 import { messages, SessionPlacement, SidebarColors } from "./preferences.ts";
@@ -32,6 +32,24 @@ function Palette({ children }: { readonly children: ReactNode }) {
 				<SearchIcon aria-hidden="true" />
 				Command palette
 			</span>
+		</div>
+	);
+}
+
+/** Keep the host's Pin commands mounted. A folded list only needs a trigger when it has rows. */
+function FoldedPins({ children }: { readonly children: ReactNode }) {
+	const [expanded, setExpanded] = useState(false);
+	return (
+		<div className="frame-folded-pins">
+			<button
+				type="button"
+				data-frame-reveal-pins=""
+				aria-expanded={expanded}
+				onClick={() => setExpanded(!expanded)}
+			>
+				{expanded ? "Hide pinned" : "Show pinned"}
+			</button>
+			<div hidden={!expanded}>{children}</div>
 		</div>
 	);
 }
@@ -70,6 +88,8 @@ function ProjectRail({ model }: { readonly model: RailModel }) {
 					},
 				],
 	);
+	const visible = arrange(body, (item) => item.part);
+	const pinned = body.find((group) => group.part === "pi.coding.pinned-section");
 	return (
 		<nav className="frame-rail" ref={rail} data-sidebar-colors={mode} data-coding-rail={root} aria-label="Navigation">
 			<div data-coding-rail-actions="">
@@ -83,7 +103,8 @@ function ProjectRail({ model }: { readonly model: RailModel }) {
 				))}
 			</div>
 			<div data-coding-browse="">
-				{arrange(body, (item) => item.part).map(({ part, content }) => (
+				{pinned && !visible.includes(pinned) ? <FoldedPins>{pinned.content}</FoldedPins> : null}
+				{visible.map(({ part, content }) => (
 					<section key={part} data-coding-section={part}>
 						{content}
 					</section>

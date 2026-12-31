@@ -32,6 +32,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { frame } from "../../plugin.ts";
 
 import { ComposerScope } from "../composer/index.tsx";
+import { useArrangement } from "../settings/index.tsx";
 import { Inbox } from "./inbox.tsx";
 import { isChatDock, returnTarget } from "./model.ts";
 import styles from "./right.module.css";
@@ -105,14 +106,17 @@ function Dock({ children }: TranscriptDockProps) {
 	const tabs = useSessionTabs();
 	const phone = useNarrowViewport();
 	const top = useOwnBar();
+	const main = top && tabs && isChatDock(children);
+	const arrange = useArrangement("right");
+	const inPanel = Boolean(main && arrange(["frame.details"], (id) => id).length);
 	return (
-		<ComposerScope>
+		<ComposerScope inPanel={inPanel}>
 			<TranscriptColumn>
 				<div data-main-foot="" className={styles.dock}>
 					{children}
 				</div>
 			</TranscriptColumn>
-			{top && tabs && isChatDock(children) ? phone ? <Phone tabs={tabs} /> : <Desktop tabs={tabs} /> : null}
+			{main && tabs ? phone ? <Phone tabs={tabs} /> : <Desktop tabs={tabs} /> : null}
 		</ComposerScope>
 	);
 }

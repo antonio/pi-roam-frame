@@ -360,3 +360,26 @@ for (const viewport of [DESKTOP, PHONE]) {
 		);
 	});
 }
+
+// Hiding Pinned must not remove the host's Pin command, which depends on the section remaining mounted.
+test("hide Pinned without disabling Pin session", { timeout: 120_000 }, async (t) => {
+	const { page, browser, address } = await trial(t, DESKTOP);
+	await page.open(address);
+	await browser.settled(editor);
+	await browser.click("[data-title-bar] [data-account]");
+	await browser.click('[data-me-section="interface"]');
+	const toggle = 'section[aria-label="Left panel"][aria-busy="false"] [data-part="pi.coding.pinned-section"] input';
+	await browser.click(toggle);
+	await browser.wait(`document.querySelector('${toggle}:not(:checked)')`);
+	await browser.click("[data-me-close]");
+	await browser.wait(`!document.querySelector('[data-me="modal"]')`);
+	await browser.click(editor);
+	await browser.click(".frame-palette [data-command-menu-button]");
+	await browser.type("[data-command-menu] input", "Pin session");
+	await browser.settled('[data-command-row="Pin session"]');
+	await browser.click('[data-command-row="Pin session"]');
+	await browser.wait("!document.querySelector('[data-command-menu]')");
+	await browser.click("[data-frame-reveal-pins]");
+	await browser.settled("[data-coding-pinned-item]");
+	assert.match(await browser.text("[data-coding-pinned-item]"), /Review schedule/);
+});
