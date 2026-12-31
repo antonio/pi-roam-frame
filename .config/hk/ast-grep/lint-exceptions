@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Runs the ast-grep check-exception rules (rules/lint-exception-*.yml) on the given JavaScript and
+# TypeScript files for hk.
+# Usage: .config/hk/ast-grep/lint-exceptions FILE...
+# Prints ast-grep's SARIF report, which hk parses into diagnostics, and exits 1 when a directive is
+# reported. ast-grep's summary on stderr would corrupt that report, because hk parses stdout and
+# stderr together, so stderr is shown only when the scan itself fails (any status above 1).
+set -euo pipefail
+
+config="$(dirname "$0")/sgconfig.yml"
+stderr_file="$(mktemp)"
+trap 'rm -f "$stderr_file"' EXIT
+
+status=0
+ast-grep scan --config "$config" --filter '^lint-exception-' --format sarif "$@" 2>"$stderr_file" || status=$?
+if ((status > 1)); then
+	cat "$stderr_file" >&2
+fi
+exit "$status"

@@ -1,0 +1,16 @@
+# Heuristic smell (warning): waiting a fixed time makes a test slow and flaky; wait for the
+# condition or control the clock instead. Treat findings as review leads.
+id: js-test-sleep
+language: typescript
+severity: warning
+message: Test waits a fixed time, which makes it slow and flaky.
+note: Wait for the event or state the test needs, or use mock timers.
+rule:
+  all:
+    - inside:
+        stopBy: end
+        matches: test-call
+    - kind: call_expression
+    - has:
+        field: function
+        regex: ^(setTimeout|sleep|delay|[A-Za-z_$][A-Za-z0-9_$]*\.(setTimeout|sleep|delay))$

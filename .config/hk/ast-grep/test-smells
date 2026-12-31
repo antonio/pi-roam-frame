@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Runs the ast-grep test-smell rules on the given JavaScript test files for hk.
+# Usage: .config/hk/ast-grep/test-smells reliable|heuristic FILE...
+# Prints each finding as `path:line:column: severity: message [rule]`, the gcc format hk
+# parses into diagnostics, and exits 1 when there is any finding. ast-grep configuration or
+# runtime errors keep ast-grep's own exit status and stderr.
+set -euo pipefail
+
+case "${1:-}" in
+reliable) filter='^js-test-(no-assertion|skipped)(-tsx)?$' ;;
+heuristic) filter='^js-test-(logic|sleep|loose-assertion)(-tsx)?$' ;;
+*)
+	echo "usage: .config/hk/ast-grep/test-smells reliable|heuristic FILE..." >&2
+	exit 2
+	;;
+esac
+shift
+
+config="$(dirname "$0")/sgconfig.yml"
+stderr_file="$(mktemp)"
+trap 'rm -f "$stderr_file"' EXIT
+
+status=0
+findings="$(ast-grep scan --config "$config" --filter "$filter" --report-style short "$@" 2>"$stderr_file")" || status=$?
+
+# ast-grep exits 1 when error-level rules match; any other non-zero status is a failure to scan.
+if ((status > 1)); then
+	cat "$stderr_file" >&2
+	exit "$status"
+fi
+
+if [[ -n "$findings" ]]; then
+	sed -E 's/: (error|warning)\[([a-z-]+)\]: (.*)$/: \1: \3 [\2]/' <<<"$findings"
+	exit 1
+fi

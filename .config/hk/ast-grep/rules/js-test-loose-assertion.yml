@@ -1,0 +1,43 @@
+# Heuristic smell (warning): an assertion that only checks that a value is truthy, is defined or
+# does not throw passes for many wrong results. `assert(x)` and `assert.ok(x)` are reported unless
+# `x` is a boolean check (utils/boolean-check.yml): a comparison, a common predicate such as
+# `list.includes(item)`, or its negation. Without types, a variable or another call cannot be told
+# apart from any other truthy value. Treat findings as review leads.
+id: js-test-loose-assertion
+language: typescript
+severity: warning
+message: Loose assertion; it passes for any truthy, defined or non-throwing result.
+note: Assert the expected value, for example with assert.equal, assert.deepEqual, assert.match or assert.throws.
+rule:
+  kind: call_expression
+  any:
+    # assert(x), assert.ok(x) and t.assert.ok(x) on anything but a comparison.
+    - all:
+        - has:
+            field: function
+            regex: ^(assert|([A-Za-z_$][A-Za-z0-9_$]*\.)?assert\.ok)$
+        - has:
+            field: arguments
+            has:
+              nthChild: 1
+              not:
+                matches: boolean-check
+    # Code that must not throw or reject; any result passes.
+    - has:
+        field: function
+        regex: ^([A-Za-z_$][A-Za-z0-9_$]*\.)?assert\.(doesNotThrow|doesNotReject)$
+    # Only "is defined": not equal to undefined or null.
+    - all:
+        - has:
+            field: function
+            regex: ^([A-Za-z_$][A-Za-z0-9_$]*\.)?assert\.(notEqual|notStrictEqual)$
+        - has:
+            field: arguments
+            has:
+              nthChild: 2
+              any:
+                - kind: undefined
+                - kind: "null"
+                - all:
+                    - kind: identifier
+                    - regex: ^undefined$

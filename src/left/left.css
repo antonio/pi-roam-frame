@@ -1,0 +1,210 @@
+.frame-rail {
+	--rail-step: 28px;
+	--rail-group-gap: 12px;
+	--frame-hit: 32px;
+	padding: 8px;
+}
+.frame-rail h2,
+.frame-rail [data-coding-pinned-label] {
+	font: inherit;
+	font-weight: 600;
+	color: inherit;
+	margin: 10px 6px 6px;
+}
+.frame-rail [data-coding-rail-actions] {
+	display: flex;
+	flex-direction: column;
+}
+.frame-rail :is([data-coding-places], [data-coding-pinned]) :is(ul, [data-coding-level]) {
+	gap: 0;
+}
+
+/* Keep the one native button as the full click and keyboard target under its visible name. */
+.frame-palette:has([data-command-menu-button]) {
+	display: grid;
+	align-items: stretch;
+	border-radius: 6px;
+}
+.frame-palette > span {
+	display: none;
+}
+.frame-palette:has([data-command-menu-button]) > span {
+	grid-area: 1 / 1;
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	min-height: var(--frame-hit);
+	padding-inline: 6px;
+	pointer-events: none;
+	position: relative;
+}
+.frame-palette [data-command-menu-button] {
+	grid-area: 1 / 1;
+	height: 100%;
+	width: 100%;
+}
+.frame-palette [data-command-menu-button] > * {
+	display: none;
+}
+.frame-palette:hover,
+.frame-heading button:enabled:hover,
+.frame-project:hover,
+.frame-foot__control:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+.frame-heading button:focus-visible,
+.frame-project:focus-visible,
+.frame-foot__control:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-halo);
+}
+.frame-heading {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-block-start: 6px;
+}
+.frame-heading button,
+.frame-project,
+.frame-foot__control {
+	border: 0;
+	color: inherit;
+	font: inherit;
+	background: transparent;
+	cursor: pointer;
+	border-radius: 6px;
+	min-block-size: var(--frame-hit);
+}
+.frame-heading button {
+	font-size: 1.25rem;
+	min-inline-size: var(--frame-hit);
+}
+.frame-heading button:disabled {
+	cursor: default;
+	opacity: 0.5;
+}
+.frame-project {
+	inline-size: 100%;
+	text-align: start;
+	padding: 8px;
+	overflow-wrap: anywhere;
+}
+.frame-project[aria-expanded] {
+	border: 1px solid var(--semantic-color-border-secondary);
+}
+.frame-project[aria-expanded]::before {
+	content: "▸";
+	margin-inline-end: 8px;
+}
+.frame-project[aria-expanded="true"]::before {
+	content: "▾";
+}
+.frame-project[aria-pressed="true"],
+.frame-foot__control[aria-pressed="true"] {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+}
+.frame-rail [data-coding-row][data-active],
+.frame-work [data-coding-item-of="place"] > :first-child [data-coding-row-name] {
+	font-weight: 600;
+}
+/* A pinned session stays a leaf even if Roam's Things setting was All before activation. */
+.frame-rail [data-coding-pinned-item] [data-coding-fold] {
+	display: none;
+}
+.frame-rail [data-coding-pinned-item] > :has(> [data-coding-fold]) {
+	grid-template-columns: minmax(0, 1fr) fit-content(40%);
+}
+
+/* A nested workspace owns its folder and connectors. A child inherits its parent's branch until its own level. */
+.frame-work [data-coding-item-of="place"] {
+	--sidebar-own: var(--semantic-color-icon-secondary);
+}
+.frame-rail:not([data-sidebar-colors="neutral"]) .frame-work [data-coding-item-of="place"] {
+	--sidebar-own: color-mix(in srgb, hsl(var(--sidebar-hue, 220) 70% 48%), var(--semantic-color-text-primary) 20%);
+}
+.frame-work [data-coding-places] > [data-coding-level] > ul > [data-coding-item-of="place"] {
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: 8px;
+	margin-block: 6px;
+}
+.frame-work [data-coding-item-of="place"] > :first-child {
+	background: color-mix(in srgb, var(--semantic-color-text-primary) 4%, transparent);
+	border-radius: 6px;
+}
+.frame-work [data-coding-item-of="place"] > :first-child [data-coding-fold] svg {
+	color: var(--sidebar-own);
+}
+.frame-work [data-coding-item-of="place"] > [style*="--rail-depth"] {
+	--sidebar-branch: var(--sidebar-own);
+}
+.frame-work [data-coding-item-of="place"] > [style*="--rail-depth"] > [data-coding-level] > ul > [data-coding-item-of] {
+	position: relative;
+	&::before,
+	&::after {
+		content: "";
+		position: absolute;
+		pointer-events: none;
+		inset-inline-start: calc(var(--rail-row-start) + (var(--rail-depth) - 1) * var(--rail-step) + 10px);
+		top: 0;
+		bottom: 0;
+		color: color-mix(in srgb, var(--sidebar-branch), transparent 25%);
+		border-inline-start: 1px solid;
+	}
+	&:last-child::before,
+	&::after {
+		height: calc(var(--frame-hit) / 2);
+	}
+	&::after {
+		width: 12px;
+		border-block-end: 1px solid;
+		border-end-start-radius: 6px;
+	}
+}
+.frame-work [data-coding-item-of="session"] > :first-child:has([data-active]) {
+	background: color-mix(in srgb, var(--sidebar-branch, var(--semantic-color-text-primary)) 12%, transparent);
+}
+
+.frame-foot {
+	--frame-hit: 32px;
+	flex: none;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	padding: 8px;
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+}
+.frame-foot--compact {
+	flex-direction: column;
+	padding-inline: 0;
+}
+.frame-foot__control {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-inline-size: var(--frame-hit);
+	padding: 4px;
+}
+.frame-foot__settings:has(span) {
+	padding-inline: 8px;
+	gap: 6px;
+	font: var(--semantic-typography-ui-secondary);
+}
+.frame-foot__badge {
+	position: absolute;
+	inset-inline-end: 3px;
+	top: 3px;
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: var(--semantic-color-focus-halo);
+}
+@media (width < 48rem) {
+	.frame-rail,
+	.frame-foot {
+		--frame-hit: 40px;
+	}
+	.frame-foot {
+		padding-bottom: max(8px, var(--safe-area-inset-bottom, 0px));
+	}
+}

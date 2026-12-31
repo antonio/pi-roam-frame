@@ -1,0 +1,27 @@
+# An expression that states a fact as a boolean: a comparison (`===`, `<`, `instanceof` and the
+# like), a call to a common boolean predicate such as `list.includes(item)`, `text.endsWith(s)`,
+# `items.some(...)` or `existsSync(path)`, or the negation of either.
+id: boolean-check-tsx
+language: tsx
+rule:
+  any:
+    - all:
+        - kind: binary_expression
+        - has:
+            field: operator
+            regex: ^(===|!==|==|!=|<|<=|>|>=|instanceof|in)$
+    - all:
+        - kind: call_expression
+        - has:
+            field: function
+            regex: (^|\.)(includes|some|every|startsWith|endsWith|has|test|existsSync|isArray|isFinite|isInteger|isSafeInteger|isNaN)$
+    - all:
+        - kind: unary_expression
+        - regex: ^!
+        - has:
+            field: argument
+            matches: boolean-check-tsx
+    - all:
+        - kind: parenthesized_expression
+        - has:
+            matches: boolean-check-tsx

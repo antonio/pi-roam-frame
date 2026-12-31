@@ -1,0 +1,19 @@
+# Reliable smell (error): a test that never asserts passes whatever the code does.
+id: js-test-no-assertion
+language: typescript
+severity: error
+message: Test makes no assertion, so it passes whatever the code does.
+note: Assert the result the requirement expects with node:assert.
+rule:
+  all:
+    - matches: test-call
+    - has:
+        field: arguments
+        has:
+          any:
+            - kind: arrow_function
+            - kind: function_expression
+    - not:
+        has:
+          stopBy: end
+          matches: assertion-call

@@ -1,0 +1,8 @@
+# A node:assert call: `assert(...)`, `assert.equal(...)` or the test context's `t.assert.ok(...)`.
+id: assertion-call
+language: typescript
+rule:
+  kind: call_expression
+  has:
+    field: function
+    regex: ^(assert|[A-Za-z_$][A-Za-z0-9_$]*\.assert)(\.[A-Za-z]+)?$
