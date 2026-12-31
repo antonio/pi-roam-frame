@@ -1,0 +1,56 @@
+amends "package://github.com/jdx/hk/releases/download/v2.19.0/hk@2.19.0#/Config.pkl"
+import "package://github.com/jdx/hk/releases/download/v2.19.0/hk@2.19.0#/Builtins.pkl"
+
+local formatters = new Mapping<String, Step> {
+  ["rumdl_format"] = (Builtins.rumdl_format) {
+    // rumdl fmt also repairs lint findings by default. Limit both paths to blank lines.
+    local const spacing = "rumdl fmt --enable MD012,MD022,MD031,MD032,MD047"
+    check_diff = new CommandSpec { command = "\(spacing) --check --diff {{files}}"; effect = "read" }
+    fix = new CommandSpec { command = "\(spacing) {{files}}"; effect = "write" }
+    tests {
+      // Formatting must add spacing without repairing heading levels or links.
+      ["leave lint findings to the author"] {
+        tmpdir = true
+        run = "fix"
+        files = List("example.md")
+        write { ["example.md"] = "# Title\n### Jump\nhttps://example.org\n" }
+        expect {
+          files { ["example.md"] = "# Title\n\n### Jump\n\nhttps://example.org\n" }
+        }
+      }
+    }
+  }
+  ["taplo_format"] = Builtins.taplo_format
+  ["yamlfmt"] = Builtins.yamlfmt
+}
+
+local checks = (formatters) {
+  ["rumdl"] = (Builtins.rumdl) { fix = null }
+  ["taplo"] = (Builtins.taplo) { fix = null }
+  ["actionlint"] = (Builtins.actionlint) { fix = null }
+  ["trailing_whitespace"] = (Builtins.trailing_whitespace) { fix = null }
+  ["newlines"] = (Builtins.newlines) { fix = null }
+  ["hk_config"] {
+    glob = "hk.pkl"
+    check = new CommandSpec { command = "hk validate"; effect = "read" }
+    tests {
+      // A malformed configuration must fail validation in its own directory.
+      ["reject malformed Pkl"] {
+        tmpdir = true
+        write { ["hk.pkl"] = "not valid pkl" }
+        expect { code = 1 }
+      }
+      // The same command must accept a minimal valid configuration.
+      ["accept a minimal config"] {
+        tmpdir = true
+        write { ["hk.pkl"] = "amends \"hk:/Config.pkl\"\n" }
+      }
+    }
+  }
+}
+
+hooks {
+  ["check"] { steps = checks }
+  ["pre-push"] { steps = checks }
+  ["fix"] { fix = true; steps = formatters }
+}
