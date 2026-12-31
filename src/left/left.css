@@ -208,3 +208,15 @@
 		padding-bottom: max(8px, var(--safe-area-inset-bottom, 0px));
 	}
 }
+
+.frame-folded-pins:not(:has([data-coding-pinned])) {
+	display: none;
+}
+.frame-folded-pins > button {
+	color: inherit;
+	font: inherit;
+	background: none;
+	border: none;
+	cursor: pointer;
+	min-height: var(--frame-hit);
+}

@@ -1,5 +1,6 @@
 import { Composer } from "@earendil-works/elanor-react";
 import { collect, type FacetSelf } from "@earendil-works/pi-roam/v1";
+import { shownChoice, useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
 import { ConversationChoice } from "@earendil-works/pi-roam/v1/sessions";
 import { Components, componentOf, useHeld, useNarrowViewport } from "@earendil-works/pi-roam/v1/web";
 import {
@@ -31,6 +32,7 @@ type Figures = Pick<ComposerFooterViewProps, "figures" | "location">;
 
 /** Placements within a single dock, not a page-wide active composer or draft store. */
 const Dock = createContext<{
+	readonly inPanel: boolean;
 	readonly tools: Mounted | null;
 	readonly place: (tools: Mounted | null) => void;
 	readonly details: Figures | null;
@@ -38,10 +40,10 @@ const Dock = createContext<{
 } | null>(null);
 
 /** Wrap one dock's children and the panel belonging to that dock. */
-export function ComposerScope({ children }: { readonly children: ReactNode }) {
+export function ComposerScope({ children, inPanel }: { readonly children: ReactNode; readonly inPanel: boolean }) {
 	const [tools, place] = useState<Mounted | null>(null);
 	const [details, show] = useState<Figures | null>(null);
-	const dock = useMemo(() => ({ tools, place, details, show }), [tools, details]);
+	const dock = useMemo(() => ({ tools, place, details, show, inPanel }), [tools, details, inPanel]);
 	return <Dock value={dock}>{children}</Dock>;
 }
 
@@ -68,12 +70,14 @@ function Model({ where: { session, conversation } }: Pick<ComposerButtonProps, "
 	const params = session && conversation ? { session, conversation } : undefined;
 	const choice = useHeld(ConversationChoice, params, choiceRead);
 	const model = choice.kind === "ready" ? choice.held.data.model : undefined;
+	const offered = useSessionModels(session, "own");
+	const display = model && offered.kind === "ready" ? shownChoice(offered.rows, model) : undefined;
 	return (
 		<dl className={styles.model}>
 			<dt>Model</dt>
-			<dd>{model === null ? "None" : (model?.model ?? "–")}</dd>
+			<dd>{model === null ? "None" : (display?.name ?? model?.model ?? "–")}</dd>
 			<dt>Reasoning</dt>
-			<dd>{model?.thinking ?? "–"}</dd>
+			<dd>{display?.thinking ?? "–"}</dd>
 		</dl>
 	);
 }
@@ -94,6 +98,7 @@ function Footer(props: ComposerFooterViewProps) {
 	return createPortal(
 		<>
 			<div className={styles.pickers}>{props.pickers}</div>
+			{!dock.inPanel && location}
 			{figures}
 		</>,
 		dock.tools.element,

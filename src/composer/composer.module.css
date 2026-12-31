@@ -64,8 +64,17 @@
 /* Elanor places the prompt scroll root and the controls directly in InputGroup.
  * Keep its editable, notices and draft chips mounted at both heights. */
 @media (width < 48rem) {
+	[data-composer-field]:has(.tools) {
+		border-radius: 1.25rem;
+	}
+	.quote {
+		border-radius: 1.25rem;
+	}
+
 	/* Keep real presence and subagent activity visible, but put the idle Share action in the panel. */
-	[data-coding-area] [data-main-foot]:has(.tools) > :has([data-coding-here-share]):not(:has([data-subagents-bar])) {
+	[data-coding-area]
+		[data-main-foot]:has(.tools)
+		> :has([data-coding-here-share]):not(:has([data-subagents-bar], [data-coding-elevated])) {
 		display: none;
 	}
 
