@@ -1,0 +1,109 @@
+.editor {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 1rem;
+	color: var(--semantic-color-text-primary);
+}
+
+.editor p,
+.editor h3,
+.rows {
+	margin: 0;
+	padding: 0;
+}
+
+.editor p {
+	color: var(--semantic-color-text-secondary);
+	line-height: 1.5;
+}
+
+.editor h3 {
+	font-size: 1em;
+}
+
+.scope,
+.heading,
+.rows > li,
+.label,
+.editor button,
+.handle {
+	display: flex;
+	align-items: center;
+}
+
+.heading {
+	flex-wrap: wrap;
+	justify-content: space-between;
+	min-block-size: 44px;
+}
+
+.editor button {
+	justify-content: center;
+	color: inherit;
+	font: inherit;
+	border: 0;
+	border-radius: 0.5rem;
+	background: transparent;
+	min-inline-size: 44px;
+	min-block-size: 44px;
+	cursor: pointer;
+}
+
+.editor button[aria-disabled="true"] {
+	cursor: default;
+	opacity: 0.4;
+}
+
+.editor button:hover:not([aria-disabled="true"]),
+.scope button[aria-pressed="true"] {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+.editor button svg {
+	inline-size: 1.2rem;
+	block-size: 1.2rem;
+}
+
+.scope button {
+	flex: 1;
+}
+
+.scope button[aria-pressed="true"] {
+	font-weight: 600;
+	box-shadow: inset 0 -2px currentColor;
+}
+
+.rows > li {
+	flex-wrap: wrap;
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+}
+
+.rows > li[data-drop="true"] {
+	outline: 2px solid currentColor;
+	outline-offset: -2px;
+}
+
+.handle {
+	cursor: grab;
+	touch-action: none;
+	user-select: none;
+	justify-content: center;
+	min-block-size: 44px;
+	min-inline-size: 36px;
+	font-size: 1.25rem;
+	color: var(--semantic-color-text-secondary);
+}
+
+.label {
+	gap: 0.5rem;
+	flex: 1 1 6em;
+	min-block-size: 44px;
+	overflow-wrap: anywhere;
+}
+
+.label input {
+	flex: none;
+	margin: 0;
+	inline-size: 1.1rem;
+	block-size: 1.1rem;
+}

@@ -149,3 +149,31 @@ test("phone command palette keeps the active session", { timeout: 120_000 }, asy
 		`document.querySelector('[data-coding-drawer] .frame-work [data-coding-row="${session}"]')?.innerText.includes('Review sunrise')`,
 	);
 });
+
+// Design, preferences: a shared order and a hidden section survive reopening Coding, without losing commands.
+test("Interface changes the rail's order and visibility", { timeout: 120_000 }, async (t) => {
+	const { page, browser, address } = await trial(t, DESKTOP);
+	await page.open(address);
+	const projects = '[data-coding-section="frame.projects"]';
+	const work = '[data-coding-section="frame.work"]';
+	const archive = '[data-coding-section="pi.coding.archive-section"]';
+	await browser.wait(`document.querySelector('${projects} ~ ${work}') && document.querySelector('${archive}')`);
+	await browser.click("[data-title-bar] [data-account]");
+	await browser.click('[data-me-section="interface"]');
+	const ready = 'section[aria-label="Left panel"][aria-busy="false"]';
+	await browser.click(`${ready} [aria-label="Move Work up"]`);
+	await browser.wait(`document.querySelector('${ready} [data-part="frame.work"] ~ [data-part="frame.projects"]')`);
+	await browser.click(`${ready} [data-part="pi.coding.archive-section"] input`);
+	await browser.wait(
+		`document.querySelector('${ready} [data-part="pi.coding.archive-section"] input:not(:checked)') && !document.querySelector('${archive}')`,
+	);
+	await browser.click("[data-me-close]");
+	await browser.wait(`!document.querySelector('[data-me="modal"]')`);
+	await page.open(address);
+	await browser.wait(`document.querySelector('${work} ~ ${projects}')`);
+	assert.equal(await browser.evaluate(`document.querySelectorAll('${archive}').length`), 0);
+	await browser.click(editor);
+	await browser.click(".frame-palette [data-command-menu-button]");
+	await browser.type("[data-command-menu] input", "Archive session");
+	await browser.settled('[data-command-row="Archive session"]');
+});
