@@ -11,6 +11,7 @@ import { sessionOf } from "@earendil-works/pi-roam/v1";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { SessionHere, type SessionTabs } from "@earendil-works/pi-roam/v1/web/coding";
 import { useDrawnPage } from "@earendil-works/pi-roam/v1/web/kit";
+import { SubagentsBar } from "@earendil-works/pi-roam/v1/web/subagents";
 import { useState } from "react";
 import { SessionDetails } from "../composer/index.tsx";
 import { Outline } from "../outline/index.tsx";
@@ -48,13 +49,18 @@ export function PanelContent(props: ViewsProps) {
 			<div className={styles.names}>
 				{place}
 				<h2>{session}</h2>
-				{props.dismiss && id ? <SessionHere session={id} /> : null}
 			</div>
 			{arrange(sections, (item) => item.part).map(({ part, content }) => (
 				<div className={styles.section} key={part}>
 					{content}
 				</div>
 			))}
+			{props.dismiss && id ? (
+				<div className={styles.people}>
+					<SubagentsBar session={id} />
+					<SessionHere session={id} />
+				</div>
+			) : null}
 		</div>
 	);
 }

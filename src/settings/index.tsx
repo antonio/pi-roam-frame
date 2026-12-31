@@ -1,5 +1,12 @@
 import { collect, type FacetSelf, Translations } from "@earendil-works/pi-roam/v1";
-import { useMessageText, useNarrowViewport, useRegistry, ViewColumn2Icon } from "@earendil-works/pi-roam/v1/web";
+import {
+	ErrorLine,
+	useAction,
+	useMessageText,
+	useNarrowViewport,
+	useRegistry,
+	ViewColumn2Icon,
+} from "@earendil-works/pi-roam/v1/web";
 import { CodingRailSections } from "@earendil-works/pi-roam/v1/web/coding";
 import { preferenceSection, usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
 import { SessionParts } from "@earendil-works/pi-roam/v1/web/transcript";
@@ -8,7 +15,7 @@ import { frame } from "../../plugin.ts";
 import { arrange } from "./arrangement.ts";
 import { catalog } from "./catalog.ts";
 import { Group } from "./group.tsx";
-import { sections } from "./preferences.ts";
+import { phoneButtons, sections } from "./preferences.ts";
 import styles from "./settings.module.css";
 
 const messages = frame.messages({ en: { title: "Interface" } }, "interface");
@@ -31,6 +38,30 @@ export function useArrangement(side: "left" | "right") {
 	return arrange([main, other], useNarrowViewport());
 }
 
+/** Bind one checkbox to its confirmed value. A failed write leaves the existing button in place. */
+function PhoneButton({ side }: { readonly side: keyof typeof phoneButtons }) {
+	const [on, save] = usePreference(phoneButtons[side]);
+	const action = useAction();
+	return (
+		<>
+			<label className={styles.label}>
+				<input
+					type="checkbox"
+					data-frame-button={side}
+					checked={on}
+					disabled={action.pending}
+					onChange={(event) => {
+						const next = event.currentTarget.checked;
+						void action.run((ctx) => save(next, ctx));
+					}}
+				/>
+				{side === "left" ? "Show left sidebar button" : "Show right sidebar button"}
+			</label>
+			<ErrorLine text={action.error} />
+		</>
+	);
+}
+
 /** Both layouts can be edited from either device. Start on the layout currently in use. */
 function Interface() {
 	const rail = useRegistry(CodingRailSections);
@@ -49,6 +80,17 @@ function Interface() {
 					Phone
 				</button>
 			</div>
+			{phone && (
+				<section aria-label="Phone header">
+					<h3>Phone header</h3>
+					<PhoneButton side="left" />
+					<PhoneButton side="right" />
+					<p>
+						Swipe right for workspaces or left for session tools. Start inside the conversation, away from the
+						edge. If you hide a button, tap the session title to restore it here.
+					</p>
+				</section>
+			)}
 			<p>
 				{phone
 					? "Phone follows Shared until you change an order or checkbox here. Reset to follow Shared again."

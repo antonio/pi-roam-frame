@@ -6,10 +6,29 @@ import {
 	PiMark,
 	SettingsIcon,
 	useLinkHref,
+	useMe,
 } from "@earendil-works/pi-roam/v1/web";
 import type { RailFootModel } from "@earendil-works/pi-roam/v1/web/coding";
 
+import { MeModalRoute, PersonInitial } from "@earendil-works/pi-roam/v1/web/chrome";
+import { useModalRouteHref } from "@earendil-works/pi-roam/v1/web/kit";
 import { deviceSettings } from "./device.ts";
+
+/** Use Roam's account route so the drawer gives way to the same personal settings sheet. */
+function PhoneAccount() {
+	const me = useMe();
+	const href = useModalRouteHref();
+	return me?.kind === "person" ? (
+		<a
+			className="frame-foot__control"
+			href={href(MeModalRoute)}
+			data-account=""
+			aria-label={`${me.name}, your settings`}
+		>
+			<PersonInitial name={me.name} size="small" />
+		</a>
+	) : null;
+}
 
 /** Draws navigation controls without reading or changing the person's stored Things preference. */
 export function SidebarFoot({ model }: { readonly model: RailFootModel }) {
@@ -45,6 +64,7 @@ export function SidebarFoot({ model }: { readonly model: RailFootModel }) {
 					{model.inbox.waiting ? <span className="frame-foot__badge" data-coding-inbox-badge="" /> : null}
 				</button>
 			)}
+			{model.frame.kind === "drawer" ? <PhoneAccount /> : null}
 			{model.settings === undefined ? null : (
 				<button
 					aria-label="Settings"

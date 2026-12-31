@@ -14,6 +14,7 @@ import {
 	useSheet,
 } from "@earendil-works/pi-roam/v1/web";
 import {
+	MeModalRoute,
 	TitleBarItem,
 	TitleBarTitle,
 	TitleBarView,
@@ -22,17 +23,21 @@ import {
 import {
 	CodingScreenTitle,
 	type CodingScreenTitleProps,
+	RailOpenItem,
 	SessionStripView,
+	useDrawerSwipe,
 	type SessionTabs,
 	useSessionTabs,
 } from "@earendil-works/pi-roam/v1/web/coding";
-import { useDrawingApp, useHostedView } from "@earendil-works/pi-roam/v1/web/kit";
+import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
+import { useDrawingApp, useHostedView, useModalRouteHref } from "@earendil-works/pi-roam/v1/web/kit";
 import { TranscriptColumn, TranscriptDock, type TranscriptDockProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useEffect, useId, useRef, useState } from "react";
 import { frame } from "../../plugin.ts";
 
 import { ComposerScope } from "../composer/index.tsx";
 import { useArrangement } from "../settings/index.tsx";
+import { phoneButtons } from "../settings/preferences.ts";
 import { Inbox } from "./inbox.tsx";
 import { isChatDock, returnTarget } from "./model.ts";
 import styles from "./right.module.css";
@@ -53,36 +58,50 @@ export function registerRight(self: FacetSelf) {
 	]);
 }
 
+/** If a gesture is unavailable, the session title still reaches the visibility controls. */
+function PhoneTitle({ name }: { readonly name: string }) {
+	const [left] = usePreference(phoneButtons.left);
+	const [right] = usePreference(phoneButtons.right);
+	const href = useModalRouteHref();
+	return (
+		<span className={styles.title} data-coding-title="session">
+			{left && right ? (
+				name
+			) : (
+				<a href={href(MeModalRoute, ["interface"])} aria-label={`${name}, customize sidebar buttons`}>
+					{name}
+				</a>
+			)}
+		</span>
+	);
+}
+
 /** Reserve the narrow title for the session. The drawer gives both names in full. */
 function ScreenTitle({ shows, BuiltIn }: CodingScreenTitleProps) {
 	const { session } = useSessionNames();
 	const phone = useNarrowViewport();
 	return phone && session && shows.kind === "session" ? (
-		<TitleBarTitle
-			title={
-				<span className={styles.title} data-coding-title="session">
-					{session}
-				</span>
-			}
-		/>
+		<TitleBarTitle title={<PhoneTitle name={session} />} />
 	) : (
 		<BuiltIn shows={shows} />
 	);
 }
 
-/** Keep Chrome's title, folding, status, navigation and account. Pin only our own item at the end. */
+/** Only move the account when Coding supplies the ordinary phone rail, never the host’s shared menu. */
 function Bar(model: TitleBarViewProps) {
 	const { BuiltIn, items, account } = model;
 	const tools = items.find((item) => item.id === itemId);
-	if (!tools) return <BuiltIn {...model} />;
+	const [left] = usePreference(phoneButtons.left);
+	const phoneRail = model.form === "phone" && items.some((item) => item.id === RailOpenItem);
+	if (!tools && !phoneRail) return <BuiltIn {...model} />;
 	return (
 		<BuiltIn
 			{...model}
-			items={items.filter((item) => item !== tools)}
+			items={items.filter((item) => item !== tools && !(phoneRail && tools && !left && item.id === RailOpenItem))}
 			account={
 				<>
-					{tools.node}
-					{account}
+					{tools?.node}
+					{phoneRail ? null : account}
 				</>
 			}
 		/>
@@ -112,7 +131,7 @@ function Dock({ children }: TranscriptDockProps) {
 	return (
 		<ComposerScope inPanel={inPanel}>
 			<TranscriptColumn>
-				<div data-main-foot="" className={styles.dock}>
+				<div data-main-foot="" data-frame-phone-dock={main && phone ? "" : undefined} className={styles.dock}>
 					{children}
 				</div>
 			</TranscriptColumn>
@@ -161,11 +180,16 @@ function Desktop({ tabs }: TabsProps) {
 	);
 }
 
-/** Use a host sheet for Back and a modal drawer for focus containment and dismissal. No gesture on the transcript. */
+/** Both the button and the native one-finger drag open the same history-aware sheet. */
 function Phone({ tabs, local = false }: TabsProps & { readonly local?: boolean }) {
 	const sheet = useSheet();
 	const open = sheet.isOpen("views");
 	const chat = returnTarget(tabs.views);
+	const [right] = usePreference(phoneButtons.right);
+	const showButton = local || right;
+	const reveal = () => sheet.open("views");
+	const swipe = useDrawerSwipe({ side: "end", within: tabs.area, enabled: !local, open, onOpen: reveal });
+	const opening = open || swipe.swiping;
 	const trigger = useRef<HTMLButtonElement>(null);
 	const tools = (
 		<div className={styles.tools}>
@@ -182,49 +206,60 @@ function Phone({ tabs, local = false }: TabsProps & { readonly local?: boolean }
 			) : null}
 
 			{local ? null : <Inbox />}
-			<button
-				ref={trigger}
-				type="button"
-				title="Open session panel"
-				aria-label="Open session panel"
-				aria-haspopup="dialog"
-				aria-expanded={open}
-				className={styles.control}
-				onClick={() => sheet.open("views")}
-			>
-				<DockToRightIcon className={styles.mirror} />
-			</button>
+			{showButton && (
+				<button
+					ref={trigger}
+					type="button"
+					title="Open session panel"
+					aria-label="Open session panel"
+					aria-haspopup="dialog"
+					aria-expanded={open}
+					className={styles.control}
+					onClick={reveal}
+				>
+					<DockToRightIcon className={styles.mirror} />
+				</button>
+			)}
 		</div>
 	);
 	return (
 		<>
 			{local ? tools : <TitleBarItem id={itemId}>{tools}</TitleBarItem>}
 			<Drawer.Root
-				open={open}
+				open={opening}
 				swipeDirection="right"
 				onOpenChange={(next) => {
 					if (!next) sheet.close();
 				}}
 			>
-				<Drawer.Portal>
-					<Drawer.Backdrop />
+				<Drawer.Portal keepMounted>
+					<Drawer.Backdrop ref={swipe.backdrop} />
 					<Drawer.Viewport>
-						<Drawer.Popup className={styles.drawer} finalFocus={trigger}>
-							<div className={styles.head}>
-								<Drawer.Title>Session panel</Drawer.Title>
-								<button
-									className={styles.control}
-									type="button"
-									aria-label="Close session panel"
-									onClick={sheet.close}
-								>
-									<CloseIcon />
-								</button>
-							</div>
-							{local ? (
-								<Views tabs={tabs} dismiss={sheet.close} />
-							) : (
-								<PanelContent tabs={tabs} dismiss={sheet.close} />
+						<Drawer.Popup
+							className={styles.drawer}
+							ref={swipe.popup}
+							initialFocus={swipe.swiping ? false : undefined}
+							finalFocus={showButton ? trigger : false}
+						>
+							{opening && (
+								<>
+									<div className={styles.head}>
+										<Drawer.Title>Session panel</Drawer.Title>
+										<button
+											className={styles.control}
+											type="button"
+											aria-label="Close session panel"
+											onClick={sheet.close}
+										>
+											<CloseIcon />
+										</button>
+									</div>
+									{local ? (
+										<Views tabs={tabs} dismiss={sheet.close} />
+									) : (
+										<PanelContent tabs={tabs} dismiss={sheet.close} />
+									)}
+								</>
 							)}
 						</Drawer.Popup>
 					</Drawer.Viewport>

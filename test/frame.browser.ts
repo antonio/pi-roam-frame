@@ -10,6 +10,7 @@ import { ServerRuntime } from "@earendil-works/pi-roam/v1/server";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	type Browser,
+	callAnswer,
 	DESKTOP,
 	ids,
 	openPage,
@@ -35,7 +36,11 @@ after(() => rm(root, { recursive: true, force: true }));
 const editor = '[data-coding-session] [data-message][contenteditable="true"]';
 
 /** An owner, a real project in the host's temporary home and a scripted model. No external account or shared session. */
-async function trial(t: TestContext, viewport: Viewport) {
+async function trial(
+	t: TestContext,
+	viewport: Viewport,
+	script = ["The timer starts at dawn. The test assumes a fixed offset from midnight.", "Checking sunrise."],
+) {
 	const page = await openPage({ plugins: [plugin, TEST_MODEL_PROVIDER], as: owner, viewport }, ctx);
 	const { server, browser } = page;
 	t.after(async () => {
@@ -45,15 +50,7 @@ async function trial(t: TestContext, viewport: Viewport) {
 	});
 	const store = await thingsStore(server.host, ctx);
 	const by = { kind: page.as.kind, person: page.as.person };
-	const provider = await testModelProvider(
-		server,
-		{
-			workspace: store.pi,
-			by: page.as,
-			script: ["The timer starts at dawn. The test assumes a fixed offset from midnight.", "Checking sunrise."],
-		},
-		ctx,
-	);
+	const provider = await testModelProvider(server, { workspace: store.pi, by: page.as, script }, ctx);
 	const project = await store.makeWorkspace(
 		{
 			workspace: store.pi,
@@ -385,6 +382,148 @@ test("hide Pinned without disabling Pin session", { timeout: 120_000 }, async (t
 	assert.match(await browser.text("[data-coding-pinned-item]"), /Review schedule/);
 });
 
+/** The phone account starts beside Settings in the open rail, not in the title bar. */
+async function phoneInterface(browser: Browser) {
+	const foot = "[data-coding-drawer] [data-coding-rail-foot]";
+	await browser.settled("[data-coding-drawer]");
+	await browser.settled(`${foot} [data-coding-pi-settings]`);
+	await browser.click(`${foot} [data-account]`);
+	await browser.settled('[data-me="sheet"]');
+	await browser.click('[data-me-section="interface"]');
+	await browser.settled('[data-me-shown="interface"]');
+}
+
+/** Click only after the previous change was saved, and verify the confirmed state. */
+async function toggleOpener(browser: Browser, side: "left" | "right", show: boolean) {
+	const input = `input[type="checkbox"][data-frame-button="${side}"]:enabled:not([aria-disabled="true"])`;
+	await browser.click(`${input}${show ? ":not(:checked)" : ":checked"}`);
+	await browser.wait(`document.querySelector('${input}${show ? ":checked" : ":not(:checked)"}')`);
+}
+
+/** Close the preference page and its parent sheet before testing the transcript. */
+async function closePhoneInterface(browser: Browser) {
+	await browser.click("[data-me-back]");
+	await browser.click("[data-me-close]");
+	await browser.settled(editor);
+}
+
+/** A hidden button may still be mounted in Roam's title bar. */
+function visible(browser: Browser, selector: string) {
+	return browser.evaluate<boolean>(
+		`[...document.querySelectorAll('${selector}')].some(e => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }))`,
+	);
+}
+
+// Phone design: hiding the left opener leaves the right usable. With both hidden, swipes open each drawer and Settings restores both.
+// A selected answer blocks the same leftward drag that opens the session panel after the selection clears.
+test("phone drawers stay reachable without their buttons", { timeout: 120_000 }, async (t) => {
+	const { page, browser, address } = await trial(t, PHONE);
+	const left = "[data-title-bar] [data-coding-rail-open]";
+	const right = '[data-title-bar] button[aria-label="Open session panel"]';
+	const close = '[aria-label="Close session panel"]';
+	// Start outside the host's reserved system edges and drag across the middle of the conversation.
+	const y = PHONE.height / 2;
+	const start = 64;
+	const end = PHONE.width - start;
+	await page.open(address);
+	await browser.settled(editor);
+	await browser.settled(left);
+	await browser.settled(right);
+	assert.equal(await visible(browser, "[data-title-bar] [data-account]"), false);
+	await browser.click(left);
+	await phoneInterface(browser);
+	await toggleOpener(browser, "left", false);
+	await closePhoneInterface(browser);
+	assert.equal(await visible(browser, left), false);
+	await browser.settled(right);
+	await browser.click('[data-coding-title="session"] a');
+	await browser.settled('[data-me-shown="interface"]');
+	assert.equal(await browser.evaluate(`document.querySelector('[data-frame-button="left"]').checked`), false);
+	await closePhoneInterface(browser);
+	await browser.swipe(start, y, end, y);
+	await phoneInterface(browser);
+	await toggleOpener(browser, "right", false);
+	await closePhoneInterface(browser);
+	await browser.size(DESKTOP);
+	await page.open(address);
+	await browser.settled("[data-title-bar] [data-account]");
+	await browser.settled('[aria-label="Hide session panel"]');
+	await browser.size(PHONE);
+	await browser.settled('[data-title-bar] button[aria-label="Inbox, 0 waiting"]');
+	await browser.type(editor, "When does the timer start?");
+	await browser.click("[data-composer-send]");
+	await browser.wait(
+		"document.querySelector('[data-transcript-answer=final] [data-transcript-answer-foot]') && !document.querySelector('[data-composer-stop]')",
+	);
+	await browser.evaluate("document.activeElement.blur()");
+	assert.equal(await visible(browser, left), false);
+	assert.equal(await visible(browser, right), false);
+	const passage = "The timer starts at dawn.";
+	await selectSentence(browser, passage);
+	await browser.settled("[data-frame-quote]");
+	await browser.swipe(end, y, start, y);
+	await browser.settled("[data-frame-quote]");
+	assert.equal(await browser.evaluate("getSelection().toString()"), passage);
+	assert.equal(await visible(browser, close), false);
+	await browser.evaluate("getSelection().removeAllRanges()");
+	await browser.screenshot("previews/phone-no-buttons.png");
+	await browser.swipe(end, y, start, y);
+	await browser.settled(`[role="dialog"]:has(${close})`);
+	await browser.back();
+	await browser.settled(editor);
+	await browser.swipe(start, y, end, y);
+	await phoneInterface(browser);
+	await toggleOpener(browser, "left", true);
+	await toggleOpener(browser, "right", true);
+	await closePhoneInterface(browser);
+	await browser.settled(left);
+	await browser.settled(right);
+	assert.equal(await visible(browser, "[data-title-bar] [data-account]"), false);
+});
+
+// Phone design: a finished subagent and idle Share leave the composer for the right drawer. Desktop keeps both in place.
+// Share must open the owner's access controls for this session, not the parent project.
+test("phone session panel offers the session's subagents and Share", { timeout: 120_000 }, async (t) => {
+	// The faux provider starts the same script in each fresh conversation. Let the child finish on answer one.
+	const { page, browser, address, session } = await trial(t, DESKTOP, [
+		"Ready for the garden.",
+		callAnswer("codemode", {
+			code: 'return await tools.pi__subagents__tools__spawn({name: "sprinkler", task: "Check the pump.", wait: true})',
+		}),
+		"Pump checked.",
+	]);
+	await page.open(address);
+	const share = "[data-coding-here-share]";
+	const summary = '[data-subagents-summary-state="resting"]';
+	const dock = "[data-main-foot]";
+	await browser.settled("[data-title-bar] [data-account]");
+	await browser.settled(`${dock} ${share}`);
+	await browser.type(editor, "Ready?");
+	await browser.click("[data-composer-send]");
+	await browser.wait(
+		"document.querySelector('[data-transcript-answer=final]')?.textContent.includes('Ready for the garden.') && !document.querySelector('[data-composer-stop]')",
+	);
+	await browser.type(editor, "Ask sprinkler to check the pump.");
+	await browser.click("[data-composer-send]");
+	await browser.wait("document.querySelector('[data-transcript]')?.innerText.includes('Pump checked.')");
+	await browser.settled(`${dock} ${summary}`);
+	assert.match(await browser.text(`${dock} ${summary}`), /sprinkler/);
+	await browser.size(PHONE);
+	const panel = '[role="dialog"]:has([aria-label="Close session panel"])';
+	await browser.settled('[aria-label="Open session panel"]');
+	assert.equal(await visible(browser, `${dock} [data-subagents-bar]`), false);
+	assert.equal(await visible(browser, `${dock} ${share}`), false);
+	await browser.click('[aria-label="Open session panel"]');
+	await browser.settled(panel);
+	await browser.screenshot("previews/phone-people.png");
+	await browser.click(`${panel} ${summary}`);
+	await browser.settled('[data-subagents-list] [data-subagents-row="sprinkler"]');
+	await browser.click(`${panel} ${summary}`);
+	await browser.wait("!document.querySelector('[data-subagents-list]')");
+	await browser.click(`${panel} ${share}`);
+	await browser.settled(`[data-things-share-actions="${session}"] [data-things-add-people]`);
+});
+
 // A separate plugin appears through the host registry. A phone-only hide survives reload and resetting it restores inheritance.
 test("an installed section follows phone preferences across reloads", { timeout: 120_000 }, async (t) => {
 	const { page, browser, address } = await trial(t, DESKTOP);
@@ -429,8 +568,8 @@ test("an installed section follows phone preferences across reloads", { timeout:
 	await browser.settled("[data-frame-project-picker]");
 	assert.equal(await browser.evaluate("document.querySelector('[data-trial-apps]')===null"), true);
 	await page.open(address);
-	await browser.click("[data-title-bar] [data-account]");
-	await browser.click('[data-me-section="interface"]');
+	await browser.click("[data-coding-rail-open]");
+	await phoneInterface(browser);
 	const reset = `${label} [aria-label="Reset fixture.garden.apps visibility"]`;
 	await browser.wait(
 		`document.querySelector('${reset}') && !document.getAnimations().some(a=>a.playState==='running' && a.effect?.getTiming().iterations!==Infinity)`,

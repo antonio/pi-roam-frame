@@ -55,6 +55,18 @@ address for the trial instance. Do not expose an owner link publicly.
   Projects and open views remain accessible. Pinned folds when hidden so
   the host's Pin and Unpin commands keep working.
 
+### Phone drawers
+
+Swipe right across the conversation for workspaces. Swipe left for session
+tools, including Subagents and Share. Start inside the page, away from the
+system gesture edges. The drawers leave selections, text fields and
+horizontal scrolling alone.
+
+Both buttons start visible. Open the left drawer, tap your avatar beside
+Settings, then choose **Interface → Phone** to hide either session header
+button. If a button is hidden, tap the session title to reach the same
+controls without a swipe. Desktop controls stay in their usual positions.
+
 ## Compatibility and rollback
 
 Frame uses the existing sidebar identity to preserve its preference keys.
