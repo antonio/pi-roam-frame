@@ -259,3 +259,14 @@ test("search a reply and follow its entry", { timeout: 120_000 }, async (t) => {
 	await browser.click("[data-turn-hit]");
 	await browser.settled("[data-turn-search]");
 });
+
+// The header's zero state is still a usable route into Roam's own Inbox.
+test("open the host Inbox from the phone header", { timeout: 120_000 }, async (t) => {
+	const { page, browser, address } = await trial(t, PHONE);
+	await page.open(address);
+	const trigger = '[data-title-bar] button[aria-label="Inbox, 0 waiting"]';
+	await browser.settled(trigger);
+	assert.equal(await browser.evaluate(`document.querySelectorAll('${trigger}').length`), 1);
+	await browser.click(trigger);
+	await browser.settled("[data-coding-inbox]");
+});
