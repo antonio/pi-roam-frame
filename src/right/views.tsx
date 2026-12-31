@@ -7,9 +7,12 @@ import {
 	useNames,
 	usePageView,
 } from "@earendil-works/pi-roam/v1/web";
-import type { SessionTabs } from "@earendil-works/pi-roam/v1/web/coding";
+import { sessionOf } from "@earendil-works/pi-roam/v1";
+import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import { SessionHere, type SessionTabs } from "@earendil-works/pi-roam/v1/web/coding";
 import { useDrawnPage } from "@earendil-works/pi-roam/v1/web/kit";
 import { useState } from "react";
+import { SessionDetails } from "../composer/index.tsx";
 import { Outline } from "../outline/index.tsx";
 import { useArrangement } from "../settings/index.tsx";
 import styles from "./right.module.css";
@@ -25,6 +28,7 @@ export function useSessionNames() {
 	const session = path.at(-1);
 	const place = path.at(-2);
 	return {
+		id: session?.kind === SessionWorkspace.name ? sessionOf(session.workspace) : undefined,
 		session: session && names.place(session.kind, session.name),
 		place: place && names.place(place.kind, place.name),
 	};
@@ -32,9 +36,10 @@ export function useSessionNames() {
 
 /** One scroll region for the same session content on either form. */
 export function PanelContent(props: ViewsProps) {
-	const { session, place } = useSessionNames();
+	const { session, place, id } = useSessionNames();
 	const arrange = useArrangement("right");
 	const sections = [
+		{ part: "frame.details", content: <SessionDetails /> },
 		{ part: "frame.outline", content: <Outline close={props.dismiss} /> },
 		{ part: "frame.views", content: <Views {...props} /> },
 	];
@@ -43,6 +48,7 @@ export function PanelContent(props: ViewsProps) {
 			<div className={styles.names}>
 				{place}
 				<h2>{session}</h2>
+				{props.dismiss && id ? <SessionHere session={id} /> : null}
 			</div>
 			{arrange(sections, (item) => item.part).map(({ part, content }) => (
 				<div className={styles.section} key={part}>
