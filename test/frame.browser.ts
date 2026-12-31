@@ -245,3 +245,17 @@ test("Interface changes the rail's order and visibility", { timeout: 120_000 }, 
 	await browser.type("[data-command-menu] input", "Archive session");
 	await browser.settled('[data-command-row="Archive session"]');
 });
+
+// The outline searches committed replies as well as prompts and keeps desktop navigation open after a jump.
+test("search a reply and follow its entry", { timeout: 120_000 }, async (t) => {
+	const { page, browser, address } = await trial(t, DESKTOP);
+	await page.open(address);
+	await browser.type(editor, "When does the garden timer start?");
+	await browser.click("[data-coding-session] [data-composer-send]");
+	await browser.wait("document.querySelector('[data-transcript-answer=final]')?.textContent.includes('midnight')");
+	await browser.type("[data-turn-search]", "fixed offset");
+	await browser.wait("document.querySelector('[data-turn-hit] mark')?.textContent === 'fixed offset'");
+	assert.match(await browser.text("[data-turn-hit]"), /fixed offset/);
+	await browser.click("[data-turn-hit]");
+	await browser.settled("[data-turn-search]");
+});

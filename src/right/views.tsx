@@ -10,6 +10,7 @@ import {
 import type { SessionTabs } from "@earendil-works/pi-roam/v1/web/coding";
 import { useDrawnPage } from "@earendil-works/pi-roam/v1/web/kit";
 import { useState } from "react";
+import { Outline } from "../outline/index.tsx";
 import { useArrangement } from "../settings/index.tsx";
 import styles from "./right.module.css";
 
@@ -33,7 +34,10 @@ export function useSessionNames() {
 export function PanelContent(props: ViewsProps) {
 	const { session, place } = useSessionNames();
 	const arrange = useArrangement("right");
-	const sections = [{ part: "frame.views", content: <Views {...props} /> }];
+	const sections = [
+		{ part: "frame.outline", content: <Outline close={props.dismiss} /> },
+		{ part: "frame.views", content: <Views {...props} /> },
+	];
 	return (
 		<div className={styles.content}>
 			<div className={styles.names}>

@@ -4,5 +4,5 @@
 	"title": "Pi Roam Frame",
 	"version": "0.2.0",
 	"description": "A configurable desktop and mobile interface for Pi Roam.",
-	"requires": ["pi.coding", "pi.preferences", "pi.commands", "pi.transcript"]
+	"requires": ["pi.coding", "pi.preferences", "pi.commands", "pi.transcript", "pi.sessions"]
 }
