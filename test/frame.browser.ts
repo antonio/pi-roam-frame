@@ -461,10 +461,13 @@ test("phone drawers stay reachable without their buttons", { timeout: 120_000 },
 	assert.equal(await visible(browser, right), false);
 	const passage = "The timer starts at dawn.";
 	await selectSentence(browser, passage);
+	await browser.screenshot("previews/selected-before-swipe.png");
+	assert.equal(await browser.evaluate("getSelection().toString()"), passage, "selection settled before swipe");
 	await browser.settled("[data-frame-quote]");
 	await browser.swipe(end, y, start, y);
+	await browser.screenshot("previews/selected-after-swipe.png");
+	assert.equal(await browser.evaluate("getSelection().toString()"), passage, "selection after swipe");
 	await browser.settled("[data-frame-quote]");
-	assert.equal(await browser.evaluate("getSelection().toString()"), passage);
 	assert.equal(await visible(browser, close), false);
 	await browser.evaluate("getSelection().removeAllRanges()");
 	await browser.screenshot("previews/phone-no-buttons.png");
