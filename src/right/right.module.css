@@ -46,6 +46,10 @@
 	font: var(--semantic-typography-ui-primary);
 	overflow-wrap: anywhere;
 }
+/* Base UI keeps the swipe target mounted. Our flex layout must not override hidden. */
+.drawer[hidden] {
+	display: none;
+}
 .drawer {
 	inline-size: min(22rem, 89vw);
 	block-size: 100dvh;

@@ -236,6 +236,7 @@ function Phone({ tabs, local = false }: TabsProps & { readonly local?: boolean }
 					<Drawer.Backdrop ref={swipe.backdrop} />
 					<Drawer.Viewport>
 						<Drawer.Popup
+							data-frame-session-drawer=""
 							className={styles.drawer}
 							ref={swipe.popup}
 							initialFocus={swipe.swiping ? false : undefined}

@@ -12,6 +12,7 @@ import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { SessionHere, type SessionTabs } from "@earendil-works/pi-roam/v1/web/coding";
 import { useDrawnPage } from "@earendil-works/pi-roam/v1/web/kit";
 import { SubagentsBar } from "@earendil-works/pi-roam/v1/web/subagents";
+import { OpenConversationProvider, useOpenConversation } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useState } from "react";
 import { SessionDetails } from "../composer/index.tsx";
 import { Outline } from "../outline/index.tsx";
@@ -38,6 +39,7 @@ export function useSessionNames() {
 /** One scroll region for the same session content on either form. */
 export function PanelContent(props: ViewsProps) {
 	const { session, place, id } = useSessionNames();
+	const openConversation = useOpenConversation();
 	const arrange = useArrangement("right");
 	const sections = [
 		{ part: "frame.details", content: <SessionDetails /> },
@@ -57,7 +59,17 @@ export function PanelContent(props: ViewsProps) {
 			))}
 			{props.dismiss && id ? (
 				<div className={styles.people}>
-					<SubagentsBar session={id} />
+					{/* Leave the sheet's history entry before replacing one side view with another. */}
+					{openConversation && (
+						<OpenConversationProvider
+							value={(conversation) => {
+								props.dismiss?.();
+								openConversation(conversation);
+							}}
+						>
+							<SubagentsBar session={id} />
+						</OpenConversationProvider>
+					)}
 					<SessionHere session={id} />
 				</div>
 			) : null}
@@ -124,6 +136,7 @@ function AddView({ tabs, dismiss }: ViewsProps) {
 					{entries.map(({ part, title, icon: Icon }) => (
 						<button
 							key={part}
+							data-frame-part={part}
 							type="button"
 							onClick={() => {
 								dismiss?.();
