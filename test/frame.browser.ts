@@ -270,3 +270,25 @@ test("open the host Inbox from the phone header", { timeout: 120_000 }, async (t
 	await browser.click(trigger);
 	await browser.settled("[data-coding-inbox]");
 });
+
+// The phone reading state is shorter than the editor, which keeps the model and usage usable.
+test("expand the phone editor and dismiss without sending", { timeout: 120_000 }, async (t) => {
+	const { page, browser, address } = await trial(t, PHONE);
+	await page.open(address);
+	await browser.settled(editor);
+	await browser.evaluate("document.activeElement.blur()");
+	const field = "[data-composer-field]";
+	const send = "[data-composer-send]";
+	const initial = await browser.box(field);
+	assert.equal((await browser.box(send)).width, 0);
+	await browser.type(editor, "Save this draft.");
+	await browser.wait("document.querySelector('[data-composer-field] [data-figure=context]')?.checkVisibility()");
+	await browser.screenshot("previews/writing.png");
+	assert.ok((await browser.box(field)).height > initial.height);
+	assert.ok((await browser.box(send)).width >= 40);
+	await browser.evaluate("document.activeElement.blur()");
+	await browser.wait("document.querySelector('[data-composer-send]')?.getBoundingClientRect().width===0");
+	assert.equal(await browser.text(editor), "Save this draft.");
+	assert.equal(await browser.evaluate("document.querySelectorAll('[data-transcript-user=own]').length"), 0);
+	await browser.screenshot("previews/reading.png");
+});
