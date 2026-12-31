@@ -1,3 +1,4 @@
+import { Composer } from "@earendil-works/elanor-react";
 import { collect, type FacetSelf } from "@earendil-works/pi-roam/v1";
 import { ConversationChoice } from "@earendil-works/pi-roam/v1/sessions";
 import { Components, componentOf, useHeld, useNarrowViewport } from "@earendil-works/pi-roam/v1/web";
@@ -21,6 +22,7 @@ import {
 import { createPortal } from "react-dom";
 import { frame } from "../../plugin.ts";
 import styles from "./composer.module.css";
+import { selectedPassage } from "./passage.ts";
 
 /** Live editor controls paired with the session they edit. */
 type Mounted = { readonly element: HTMLDivElement; readonly where: ComposerButtonProps["where"] };
@@ -113,10 +115,13 @@ function useDismissKeyboard(anchor: React.RefObject<HTMLElement | null>) {
 	}, [anchor, narrow]);
 }
 
-/** Keep the host editor mounted while moving its picker and usage into the controls row. */
-function Tools({ where }: ComposerButtonProps) {
+/** Quote is a native editor insertion, in the tap handler so iOS can raise the keyboard.
+ * Only eligibility is retained; losing the selection or moving sessions invalidates it. */
+function Tools({ where, focus }: ComposerButtonProps) {
 	const anchor = useRef<HTMLDivElement>(null);
 	const place = useContext(Dock)?.place;
+	const actions = Composer.useActions();
+	const [offered, setOffered] = useState(false);
 	const mount = useCallback(
 		(node: HTMLDivElement | null) => {
 			anchor.current = node;
@@ -125,7 +130,37 @@ function Tools({ where }: ComposerButtonProps) {
 		[place, where],
 	);
 	useDismissKeyboard(anchor);
-	return <div data-frame-tools="" className={styles.tools} ref={mount} />;
+	useLayoutEffect(() => {
+		const node = anchor.current;
+		if (!node) return;
+		const update = () => setOffered(selectedPassage(node, where) !== undefined);
+		update();
+		node.ownerDocument.addEventListener("selectionchange", update);
+		return () => node.ownerDocument.removeEventListener("selectionchange", update);
+	}, [where]);
+	const quote = () => {
+		if (!anchor.current) return;
+		const passage = selectedPassage(anchor.current, where);
+		if (passage && actions.insert(passage, { startLine: true, at: "end" })) focus();
+	};
+	return (
+		<>
+			{offered && (
+				<button
+					type="button"
+					className={styles.quote}
+					data-frame-quote=""
+					aria-label="Quote selection"
+					onPointerDown={(event) => event.preventDefault()}
+					onMouseDown={(event) => event.preventDefault()}
+					onClick={quote}
+				>
+					Quote
+				</button>
+			)}
+			<div data-frame-tools="" className={styles.tools} ref={mount} />
+		</>
+	);
 }
 
 /** The start screen's composer has no conversation. Leave its controls alone. */
