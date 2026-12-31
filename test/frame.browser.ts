@@ -80,7 +80,7 @@ async function trial(t: TestContext, viewport: Viewport) {
 
 /** Use the root menu and its Rename page. A stale command scope must not rename a different session. */
 async function rename(browser: Browser) {
-	await browser.click(".frame-palette [data-command-menu-button]");
+	await browser.click("[data-command-menu-button]");
 	await browser.type("[data-command-menu] input", "Rename session");
 	await browser.click('[data-command-row="Rename session"]');
 	await browser.wait(
@@ -91,65 +91,51 @@ async function rename(browser: Browser) {
 	await browser.wait(`!document.querySelector('[data-command-menu]')`);
 }
 
-// Design, Left: selecting a project changes Work, not the route. Opening a row then renaming updates Work and the phone title.
-test(
-	"Work opens the selected project's session and its command palette renames it",
-	{ timeout: 120_000 },
-	async (t) => {
-		const { page, browser, store, by, project, session } = await trial(t, DESKTOP);
-		const other = await store.makeWorkspace(
-			{
-				workspace: store.pi,
-				kind: Project.name,
-				name: "Orchard",
-				input: { folder: ids.folder(page.server.home) },
-				by,
-			},
-			ctx,
-		);
-		await store.makeWorkspace(
-			{ workspace: other, kind: SessionWorkspace.name, name: "Plant pears", input: {}, by },
-			ctx,
-		);
-		await page.open("/?app=pi.coding.app");
-		await browser.click(`[data-project-choice="${other}"] [data-coding-row]`);
-		await browser.wait(`document.querySelector('.frame-work')?.innerText.includes('Plant pears')`);
-		const address = await browser.evaluate<string>("location.href");
-		await browser.click(`[data-project-choice="${project}"] [data-coding-row]`);
-		const row = `.frame-work [data-coding-row="${session}"]`;
-		await browser.wait(`document.querySelector('${row}')?.innerText.includes('Review schedule')`);
-		assert.equal(await browser.evaluate("location.href"), address);
-		assert.doesNotMatch(await browser.text(".frame-work"), /Plant pears/);
-		assert.match(await browser.text(".frame-palette"), /Command palette/);
-		await browser.click(row);
-		await browser.click(editor);
-		assert.equal(
-			await browser.evaluate(`document.querySelector('[data-coding-session]').dataset.codingSession`),
-			session,
-		);
-		await rename(browser);
-		await browser.wait(`document.querySelector('${row}')?.innerText.includes('Review sunrise')`);
-		await browser.size(PHONE);
-		await browser.wait(`document.querySelector('[data-title-bar]')?.innerText.includes('Review sunrise')`);
-	},
-);
+/** Verify Roam 1.12's Places and Things switch, then open the session from its native row. */
+async function openNativeRow(browser: Browser, project: string, session: string, viewport: Viewport) {
+	await browser.settled("[data-coding-rail-foot]");
+	await browser.settled("[data-command-menu-button]");
+	assert.deepEqual(
+		await browser.evaluate(`[
+			document.querySelectorAll('[data-coding-section="pi.coding.places"] [data-coding-places]').length,
+			document.querySelectorAll('[data-coding-rail-foot] [data-coding-things-switch]').length
+		]`),
+		[1, 1],
+	);
+	const row = `[data-coding-places] [data-coding-row="${session}"]`;
+	await browser.settled(`[data-coding-places] [data-coding-row="${project}"]`);
+	await browser.settled(row);
+	assert.match(await browser.text(row), /Review schedule/);
+	await browser.screenshot(`previews/sidebar-${viewport.width}.png`);
+	await browser.click(row);
+	await browser.settled(editor);
+	return row;
+}
 
-// Design, Left: opening commands from the phone drawer dismisses only the drawer, retaining the active session's Rename.
-test("phone command palette keeps the active session", { timeout: 120_000 }, async (t) => {
-	const { page, browser, address, session } = await trial(t, PHONE);
+// The desktop rail stays visible while the active session is renamed.
+test("native sidebar and footer on desktop", { timeout: 120_000 }, async (t) => {
+	const { page, browser, address, project, session } = await trial(t, DESKTOP);
+	await page.open(address);
+	await browser.settled(editor);
+	const row = await openNativeRow(browser, project, session, DESKTOP);
+	await rename(browser);
+	await browser.wait(`document.querySelector('${row}')?.innerText.includes('Review sunrise')`);
+	assert.match(await browser.text("[data-title-bar]"), /Review sunrise/);
+});
+
+// The phone drawer closes for navigation and commands and shows the new name when reopened.
+test("native sidebar and footer on phone", { timeout: 120_000 }, async (t) => {
+	const { page, browser, address, project, session } = await trial(t, PHONE);
 	await page.open(address);
 	await browser.settled(editor);
 	await browser.click("[data-coding-rail-open]");
-	await browser.settled("[data-coding-drawer] [data-frame-project-picker]");
-	await browser.wait(`document.querySelector('[data-frame-project-picker]')?.textContent === 'Garden'`);
-	assert.equal(await browser.text("[data-frame-project-picker]"), "Garden");
+	const row = await openNativeRow(browser, project, session, PHONE);
+	await browser.click("[data-coding-rail-open]");
 	await rename(browser);
 	await browser.wait(`document.querySelector('[data-title-bar]')?.innerText.includes('Review sunrise')`);
-	assert.equal(await browser.evaluate(`document.querySelector('[data-coding-drawer]') === null`), true);
+	assert.equal(await browser.evaluate("document.querySelector('[data-coding-drawer]') === null"), true);
 	await browser.click("[data-coding-rail-open]");
-	await browser.wait(
-		`document.querySelector('[data-coding-drawer] .frame-work [data-coding-row="${session}"]')?.innerText.includes('Review sunrise')`,
-	);
+	await browser.wait(`document.querySelector('${row}')?.innerText.includes('Review sunrise')`);
 });
 
 // Design, Right: the desktop panel collapses independently; the phone drawer launches a view and Back to Chat restores the draft.
@@ -174,7 +160,7 @@ test("session controls follow the same chat across desktop and phone", { timeout
 	await browser.screenshot("previews/desktop.png");
 	await browser.click('[aria-label="Hide session panel"]');
 	await browser.wait(`!document.querySelector('${panel}')`);
-	await browser.settled(".frame-palette [data-command-menu-button]");
+	await browser.settled("[data-command-menu-button]");
 	await browser.click('[aria-label="Show session panel"]');
 	await browser.settled(`${panel} [aria-label="Open views"] [data-frame-add]`);
 	await browser.type(editor, "Draft for the garden");
@@ -219,30 +205,55 @@ test("session controls follow the same chat across desktop and phone", { timeout
 	);
 });
 
-// Design, preferences: a shared order and a hidden section survive reopening Coding, without losing commands.
-test("Interface changes the rail's order and visibility", { timeout: 120_000 }, async (t) => {
+// The host owns the left rail. Shared order and visibility still apply to the session panel across reloads.
+test("Interface edits only the session panel and Add view", { timeout: 120_000 }, async (t) => {
 	const { page, browser, address } = await trial(t, DESKTOP);
 	await page.open(address);
-	const projects = '[data-coding-section="frame.projects"]';
-	const work = '[data-coding-section="frame.work"]';
-	const archive = '[data-coding-section="pi.coding.archive-section"]';
-	await browser.wait(`document.querySelector('${projects} ~ ${work}') && document.querySelector('${archive}')`);
+	await browser.settled("[data-frame-outline]");
 	await browser.click("[data-title-bar] [data-account]");
 	await browser.click('[data-me-section="interface"]');
-	const ready = 'section[aria-label="Left panel"][aria-busy="false"]';
-	await browser.click(`${ready} [aria-label="Move Work up"]`);
-	await browser.wait(`document.querySelector('${ready} [data-part="frame.work"] ~ [data-part="frame.projects"]')`);
-	await browser.click(`${ready} [data-part="pi.coding.archive-section"] input`);
+	const ready = 'section[aria-label="Right panel"][aria-busy="false"]';
+	await browser.settled(ready);
+	assert.equal(await browser.evaluate(`document.querySelectorAll('section[aria-label^="Left panel"]').length`), 0);
+	await browser.click(`${ready} [aria-label="Move Outline up"]`);
+	await browser.wait(`document.querySelector('${ready} [data-part="frame.outline"] ~ [data-part="frame.details"]')`);
+	const toggle = `${ready} [data-part="frame.outline"] input`;
+	await browser.click(toggle);
 	await browser.wait(
-		`document.querySelector('${ready} [data-part="pi.coding.archive-section"] input:not(:checked)') && !document.querySelector('${archive}')`,
+		`document.querySelector('${toggle}:not(:checked)') && !document.querySelector('[data-frame-outline]')`,
 	);
+	await browser.screenshot("previews/settings.png");
 	await browser.click("[data-me-close]");
 	await browser.wait(`!document.querySelector('[data-me="modal"]')`);
 	await page.open(address);
-	await browser.wait(`document.querySelector('${work} ~ ${projects}')`);
-	assert.equal(await browser.evaluate(`document.querySelectorAll('${archive}').length`), 0);
+	await browser.settled("[data-frame-add]");
+	await browser.wait(`!document.querySelector('[data-frame-outline]')`);
+	await browser.click("[data-title-bar] [data-account]");
+	await browser.click('[data-me-section="interface"]');
+	await browser.settled(`${ready} [data-part="frame.outline"] ~ [data-part="frame.details"]`);
+	assert.equal(await browser.evaluate(`document.querySelector('${toggle}').checked`), false);
+
+	// A phone override can still be reset to inherit the shared choice after a reload.
+	await browser.evaluate(
+		`[...document.querySelectorAll('button[aria-pressed]')].find(button => button.textContent === 'Phone').focus()`,
+	);
+	await browser.enter();
+	const reset = `${ready} [aria-label="Reset Outline visibility"]`;
+	await browser.click(toggle);
+	await browser.settled(reset);
+	await page.open(address);
+	await browser.size(PHONE);
+	await browser.click("[data-title-bar] [data-account]");
+	await browser.click('[data-me-section="interface"]');
+	await browser.settled(reset);
+	await browser.screenshot("previews/phone-settings.png");
+	await browser.click(reset);
+	await browser.wait(`document.querySelector('${toggle}:not(:checked)') && !document.querySelector('${reset}')`);
+	await browser.size(DESKTOP);
+	await browser.click("[data-me-close]");
+	await browser.wait(`!document.querySelector('[data-me="modal"]')`);
 	await browser.click(editor);
-	await browser.click(".frame-palette [data-command-menu-button]");
+	await browser.click("[data-command-menu-button]");
 	await browser.type("[data-command-menu] input", "Archive session");
 	await browser.settled('[data-command-row="Archive session"]');
 });
@@ -362,31 +373,22 @@ for (const viewport of [DESKTOP, PHONE]) {
 	});
 }
 
-// Hiding Pinned must not remove the host's Pin command, which depends on the section remaining mounted.
-test("hide Pinned without disabling Pin session", { timeout: 120_000 }, async (t) => {
+// The host's Pin command and list must still work with Frame installed.
+test("pin a session in the native rail", { timeout: 120_000 }, async (t) => {
 	const { page, browser, address } = await trial(t, DESKTOP);
 	await page.open(address);
-	await browser.settled(editor);
-	await browser.click("[data-title-bar] [data-account]");
-	await browser.click('[data-me-section="interface"]');
-	const toggle = 'section[aria-label="Left panel"][aria-busy="false"] [data-part="pi.coding.pinned-section"] input';
-	await browser.click(toggle);
-	await browser.wait(`document.querySelector('${toggle}:not(:checked)')`);
-	await browser.click("[data-me-close]");
-	await browser.wait(`!document.querySelector('[data-me="modal"]')`);
 	await browser.click(editor);
-	await browser.click(".frame-palette [data-command-menu-button]");
+	await browser.click("[data-command-menu-button]");
 	await browser.type("[data-command-menu] input", "Pin session");
 	await browser.settled('[data-command-row="Pin session"]');
 	await browser.click('[data-command-row="Pin session"]');
 	await browser.wait("!document.querySelector('[data-command-menu]')");
-	await browser.click("[data-frame-reveal-pins]");
 	await browser.settled("[data-coding-pinned-item]");
 	assert.match(await browser.text("[data-coding-pinned-item]"), /Review schedule/);
 });
 
-// A separate plugin appears through the host registry. A phone-only hide survives reload and resetting it restores inheritance.
-test("an installed section follows phone preferences across reloads", { timeout: 120_000 }, async (t) => {
+// A separate plugin contributes through the host registry on both devices without any Frame customization.
+test("an installed section follows the native sidebar across reloads", { timeout: 120_000 }, async (t) => {
 	const { page, browser, address } = await trial(t, DESKTOP);
 	const dir = join(page.server.userRoot, "garden");
 	await cp("test/fixture", dir, { recursive: true });
@@ -407,47 +409,15 @@ test("an installed section follows phone preferences across reloads", { timeout:
 	await browser.wait("!document.querySelector('[data-trial-apps]')");
 	await switchFixture(true);
 	await browser.settled("[data-trial-apps]");
-	await browser.click("[data-title-bar] [data-account]");
-	await browser.click('[data-me-section="interface"]');
-	const phone = "button[aria-pressed]";
-	const label = 'section[aria-label="Left panel"][aria-busy="false"] [data-part="fixture.garden.apps"]';
-	await browser.settled(`${label} input`);
-	await browser.evaluate(
-		`[...document.querySelectorAll('${phone}')].find(button => button.textContent === 'Phone').focus()`,
-	);
-	await browser.enter();
-	await browser.wait(
-		`[...document.querySelectorAll('${phone}')].some(b=>b.textContent==='Phone' && b.ariaPressed==='true')`,
-	);
-	await browser.click(`${label} input`);
-	await browser.wait(`document.querySelector('${label} input:not(:checked)')`);
-	await browser.screenshot("previews/settings.png");
 	await page.open(address);
 	await browser.settled("[data-trial-apps]");
 	await browser.size(PHONE);
 	await browser.click("[data-coding-rail-open]");
-	await browser.settled("[data-frame-project-picker]");
-	assert.equal(await browser.evaluate("document.querySelector('[data-trial-apps]')===null"), true);
-	await page.open(address);
-	await browser.click("[data-title-bar] [data-account]");
-	await browser.click('[data-me-section="interface"]');
-	const reset = `${label} [aria-label="Reset fixture.garden.apps visibility"]`;
-	await browser.wait(
-		`document.querySelector('${reset}') && !document.getAnimations().some(a=>a.playState==='running' && a.effect?.getTiming().iterations!==Infinity)`,
-	);
-	await browser.evaluate(`document.querySelector('${reset}').scrollIntoView({block:'center'})`);
-	await browser.settled(reset);
-	await browser.screenshot("previews/phone-settings.png");
-	await browser.click(reset);
-	await browser.screenshot("previews/reset.png");
-	await browser.wait(`document.querySelector('${label} input:checked')`);
-	await page.open(address);
-	await browser.click("[data-coding-rail-open]");
-	await browser.settled("[data-trial-apps]");
+	await browser.settled("[data-coding-drawer] [data-trial-apps]");
 	assert.equal(await browser.text("[data-trial-apps]"), "Applications");
 	await browser.settled("[data-coding-drawer]");
-	const palette = await browser.box(".frame-palette [data-command-menu-button]");
-	assert.ok(palette.x >= 0 && palette.x + palette.width <= PHONE.width, "the entire command button must be on screen");
+	const palette = await browser.box("[data-command-menu-button]");
+	assert.equal(palette.x >= 0 && palette.x + palette.width <= PHONE.width, true, "command button must fit");
 	await browser.screenshot("previews/left.png");
 });
 
