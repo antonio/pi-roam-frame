@@ -8,6 +8,7 @@ import { SessionPlacementPicker, SidebarColorPicker, useSidebarColors } from "./
 import { SidebarFoot } from "./foot.tsx";
 import { messages, SessionPlacement, SidebarColors } from "./preferences.ts";
 import { useProjects } from "./projects.tsx";
+import { useArrangement } from "../settings/index.tsx";
 import "./left.css";
 
 /** Roam's Search owns focus capture, drawer close, current scope and shortcut. Give its button a visible and spoken name. */
@@ -41,6 +42,7 @@ function ProjectRail({ model }: { readonly model: RailModel }) {
 	const rail = useRef<HTMLElement>(null);
 	const mode = useSidebarColors(rail);
 	const { root, sections } = model;
+	const arrange = useArrangement("left");
 	const Search = sections.find(
 		(section) => section.slot === "header" && section.part === "pi.coding.search",
 	)?.component;
@@ -76,12 +78,12 @@ function ProjectRail({ model }: { readonly model: RailModel }) {
 						<Search root={root} model={model} />
 					</Palette>
 				)}
-				{header.map(({ part, component: Section }) => (
+				{arrange(header, (item) => item.part).map(({ part, component: Section }) => (
 					<Section key={part} root={root} model={model} />
 				))}
 			</div>
 			<div data-coding-browse="">
-				{body.map(({ part, content }) => (
+				{arrange(body, (item) => item.part).map(({ part, content }) => (
 					<section key={part} data-coding-section={part}>
 						{content}
 					</section>
