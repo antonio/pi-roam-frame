@@ -97,9 +97,23 @@ function Bar(model: TitleBarViewProps) {
 	// itself so its route, accessibility label and sign-in state stay native.
 	const [foot, setFoot] = useState<HTMLElement | null>(null);
 	useEffect(() => {
-		setFoot(
-			phoneRail ? document.querySelector<HTMLElement>("[data-coding-drawer-kept] [data-coding-rail-foot]") : null,
-		);
+		if (!phoneRail) {
+			setFoot(null);
+			return;
+		}
+		// The portal can attach after the title bar when returning from desktop.
+		// Stop watching as soon as the drawer's footer is available.
+		const observer = new MutationObserver(locate);
+		/** Move the account only once the mounted phone footer can accept it. */
+		function locate() {
+			const next = document.querySelector<HTMLElement>("[data-coding-drawer-kept] [data-coding-rail-foot]");
+			if (!next) return;
+			observer.disconnect();
+			setFoot(next);
+		}
+		observer.observe(document.body, { childList: true, subtree: true });
+		locate();
+		return () => observer.disconnect();
 	}, [phoneRail]);
 	// Roam moves an item's live container into the row. Omitting an already placed item doesn't detach it.
 	const parked = tools && !left ? phoneRail : undefined;

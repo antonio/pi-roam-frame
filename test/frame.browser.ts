@@ -451,6 +451,10 @@ test("phone drawers stay reachable without their buttons", { timeout: 120_000 },
 	await browser.settled('[aria-label="Hide session panel"]');
 	await browser.size(PHONE);
 	await browser.settled('[data-title-bar] button[aria-label="Inbox, 0 waiting"]');
+	await browser.wait(
+		"document.querySelector('[data-coding-drawer-kept] [data-coding-rail-foot] [data-account]') !== null",
+	);
+	assert.equal(await visible(browser, "[data-title-bar] [data-account]"), false);
 	await browser.type(editor, "When does the timer start?");
 	await browser.click("[data-composer-send]");
 	await browser.wait(
