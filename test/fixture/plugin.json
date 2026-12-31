@@ -1,0 +1,7 @@
+{
+	"name": "fixture.garden",
+	"title": "Garden destinations",
+	"version": "0.1.0",
+	"description": "A synthetic navigation contribution for isolated trials.",
+	"requires": ["pi.coding"]
+}
