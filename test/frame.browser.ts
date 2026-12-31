@@ -169,6 +169,7 @@ test("session controls follow the same chat across desktop and phone", { timeout
 	await browser.wait(`document.querySelector('${panel}')?.innerText.includes('Review schedule')`);
 	assert.match(await browser.text(panel), /Garden/);
 	assert.equal(await browser.evaluate(`document.querySelectorAll('${panel}').length`), 1);
+	await browser.settled(editor);
 	await browser.screenshot("previews/desktop.png");
 	await browser.click('[aria-label="Hide session panel"]');
 	await browser.wait(`!document.querySelector('${panel}')`);
@@ -178,20 +179,26 @@ test("session controls follow the same chat across desktop and phone", { timeout
 	await browser.type(editor, "Draft for the garden");
 	await browser.size(PHONE);
 	const trigger = 'button[aria-label="Open session panel"]';
+	await browser.settled(trigger);
 	await browser.screenshot("previews/phone.png");
 	await browser.click(trigger);
 	await browser.settled('[aria-label="Close session panel"]');
 	await browser.screenshot("previews/views.png");
 	await browser.back();
 	await browser.wait(`document.activeElement.matches('${trigger}[aria-expanded="false"]')`);
+	await browser.wait("!document.querySelector('[aria-label=\"Close session panel\"]')");
 	await browser.click(trigger);
+	await browser.settled('[role="dialog"]:has([aria-label="Close session panel"])');
 	const views = '[aria-label="Open views"]';
 	await browser.settled(`${views} summary`);
 	await browser.click(`${views} summary`);
-	await browser.wait(
-		`document.querySelector('${views} details[open]') && !document.querySelector('${views} details p')`,
-	);
 	await browser.screenshot("previews/adding.png");
+	assert.equal(
+		await browser.evaluate(`document.querySelector('${views} details')?.open`),
+		true,
+		await browser.text(views),
+	);
+	await browser.wait(`!document.querySelector('${views} details p')`);
 	assert.match(await browser.text(views), /Watering plan/);
 	const plan = `[...document.querySelectorAll('${views} details button')].find(button => button.querySelector('span')?.textContent === 'Watering plan')`;
 	await browser.wait(`${plan}?.checkVisibility({ visibilityProperty: true, opacityProperty: true })`);
