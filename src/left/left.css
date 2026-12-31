@@ -220,8 +220,3 @@
 	cursor: pointer;
 	min-height: var(--frame-hit);
 }
-
-.frame-foot [data-account] {
-	min-inline-size: 44px;
-	min-block-size: 44px;
-}

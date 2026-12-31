@@ -247,3 +247,9 @@
 [data-attach-drop]:has([data-frame-phone-dock] [data-frame-quote]) [data-transcript-scroller] {
 	touch-action: pan-y pinch-zoom;
 }
+
+[data-coding-drawer-kept] [data-coding-rail-foot] [data-account] {
+	padding: 0;
+	inline-size: 44px;
+	block-size: 44px;
+}

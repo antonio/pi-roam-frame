@@ -93,6 +93,14 @@ function Bar(model: TitleBarViewProps) {
 	const tools = items.find((item) => item.id === itemId);
 	const [left] = usePreference(phoneButtons.left);
 	const phoneRail = model.form === "phone" ? items.find((item) => item.id === RailOpenItem) : undefined;
+	// Both Roam and Frame keep the phone drawer mounted. Use the host account
+	// itself so its route, accessibility label and sign-in state stay native.
+	const [foot, setFoot] = useState<HTMLElement | null>(null);
+	useEffect(() => {
+		setFoot(
+			phoneRail ? document.querySelector<HTMLElement>("[data-coding-drawer-kept] [data-coding-rail-foot]") : null,
+		);
+	}, [phoneRail]);
 	// Roam moves an item's live container into the row. Omitting an already placed item doesn't detach it.
 	const parked = tools && !left ? phoneRail : undefined;
 	if (!tools && !phoneRail) return <BuiltIn {...model} />;
@@ -104,7 +112,7 @@ function Bar(model: TitleBarViewProps) {
 			account={
 				<>
 					{tools?.node}
-					{phoneRail ? null : account}
+					{phoneRail && foot?.isConnected ? createPortal(account, foot) : account}
 				</>
 			}
 		/>
