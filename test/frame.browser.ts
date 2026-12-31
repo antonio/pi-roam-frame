@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { after, before, type TestContext, test } from "node:test";
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
+import { DocumentKind } from "@earendil-works/pi-roam/v1/markdown-documents";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	type Browser,
@@ -147,6 +148,73 @@ test("phone command palette keeps the active session", { timeout: 120_000 }, asy
 	await browser.click("[data-coding-rail-open]");
 	await browser.wait(
 		`document.querySelector('[data-coding-drawer] .frame-work [data-coding-row="${session}"]')?.innerText.includes('Review sunrise')`,
+	);
+});
+
+// Design, Right: the desktop panel collapses independently; the phone drawer launches a view and Back to Chat restores the draft.
+test("session controls follow the same chat across desktop and phone", { timeout: 120_000 }, async (t) => {
+	const { page, browser, session, by, store, address } = await trial(t, DESKTOP);
+	await store.make(
+		{
+			workspace: session,
+			kind: DocumentKind.name,
+			name: "Watering plan",
+			input: { markdown: "Check the pump." },
+			by,
+		},
+		ctx,
+	);
+	await page.open(address);
+	const panel = 'aside[aria-label="Session panel"]';
+	await browser.wait(`document.querySelector('${panel}')?.innerText.includes('Review schedule')`);
+	assert.match(await browser.text(panel), /Garden/);
+	assert.equal(await browser.evaluate(`document.querySelectorAll('${panel}').length`), 1);
+	await browser.settled(editor);
+	await browser.screenshot("previews/desktop.png");
+	await browser.click('[aria-label="Hide session panel"]');
+	await browser.wait(`!document.querySelector('${panel}')`);
+	await browser.settled(".frame-palette [data-command-menu-button]");
+	await browser.click('[aria-label="Show session panel"]');
+	await browser.settled(`${panel} [aria-label="Open views"] [data-frame-add]`);
+	await browser.type(editor, "Draft for the garden");
+	await browser.size(PHONE);
+	const trigger = 'button[aria-label="Open session panel"]';
+	await browser.settled(trigger);
+	await browser.screenshot("previews/phone.png");
+	await browser.click(trigger);
+	await browser.settled('[aria-label="Close session panel"]');
+	await browser.screenshot("previews/views.png");
+	await browser.back();
+	await browser.wait(`document.activeElement.matches('${trigger}[aria-expanded="false"]')`);
+	await browser.wait("!document.querySelector('[aria-label=\"Close session panel\"]')");
+	await browser.click(trigger);
+	await browser.settled('[role="dialog"]:has([aria-label="Close session panel"])');
+	const views = '[aria-label="Open views"]';
+	await browser.settled(`${views} [data-frame-add]`);
+	await browser.click(`${views} [data-frame-add]`);
+	await browser.screenshot("previews/adding.png");
+	assert.equal(
+		await browser.evaluate(`document.querySelector('${views} [data-frame-add]')?.ariaExpanded === 'true'`),
+		true,
+		await browser.text(views),
+	);
+	await browser.wait(`!document.querySelector('${views} [data-frame-choices] p')`);
+	assert.match(await browser.text(views), /Watering plan/);
+	const plan = `[...document.querySelectorAll('${views} [data-frame-choices] button')].find(button => button.querySelector('span')?.textContent === 'Watering plan')`;
+	await browser.wait(`${plan}?.checkVisibility({ visibilityProperty: true, opacityProperty: true })`);
+	await browser.evaluate(`${plan}.focus()`);
+	await browser.enter();
+	await browser.wait(
+		`document.querySelector('[data-markdown-documents-text]')?.innerText.includes('Check the pump.')`,
+	);
+	await browser.click('[aria-label="Back to Chat"]');
+	await browser.settled(editor);
+	assert.equal(await browser.text(editor), "Draft for the garden");
+	assert.equal(
+		await browser.evaluate(
+			`document.querySelector('[data-markdown-documents-view]')?.checkVisibility({ visibilityProperty: true, opacityProperty: true }) ?? false`,
+		),
+		false,
 	);
 });
 

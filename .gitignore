@@ -1,4 +1,5 @@
 !/mise.toml
+/previews/
 node_modules
 .stryker-tmp/
 coverage/
