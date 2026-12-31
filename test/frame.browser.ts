@@ -445,5 +445,33 @@ test("an installed section follows phone preferences across reloads", { timeout:
 	await browser.click("[data-coding-rail-open]");
 	await browser.settled("[data-trial-apps]");
 	assert.equal(await browser.text("[data-trial-apps]"), "Applications");
+	await browser.settled("[data-coding-drawer]");
+	const palette = await browser.box(".frame-palette [data-command-menu-button]");
+	assert.ok(palette.x >= 0 && palette.x + palette.width <= PHONE.width, "the entire command button must be on screen");
 	await browser.screenshot("previews/left.png");
+});
+
+// Repeated selections from one answer preserve both passages and the intervening question without auto-submission.
+test("two selections stay separate in one phone draft", { timeout: 120_000 }, async (t) => {
+	const { page, browser, address } = await trial(t, PHONE);
+	await page.open(address);
+	await browser.type(editor, "Explain the timer.");
+	await browser.click("[data-composer-send]");
+	await browser.wait(
+		"document.querySelector('[data-transcript-answer=final] [data-transcript-answer-foot]') && !document.querySelector('[data-composer-stop]')",
+	);
+	await browser.evaluate("document.activeElement.blur()");
+	const first = "The timer starts at dawn.";
+	const second = "a fixed offset from midnight.";
+	await selectSentence(browser, first);
+	await browser.click("[data-frame-quote]");
+	await browser.wait(`document.activeElement.matches('${editor}')`);
+	await browser.call("Input.insertText", { text: "Which time zone?" });
+	await browser.evaluate("document.activeElement.blur()");
+	await selectSentence(browser, second);
+	await browser.click("[data-frame-quote]");
+	await browser.wait(`document.activeElement.matches('${editor}')`);
+	assert.equal(await browser.text(editor), `> ${first}\n\nWhich time zone?\n> ${second}\n\n`);
+	assert.equal(await browser.evaluate("document.querySelectorAll('[data-transcript-user=own]').length"), 1);
+	await browser.screenshot("previews/two-passages.png");
 });
