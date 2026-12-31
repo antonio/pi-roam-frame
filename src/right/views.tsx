@@ -11,6 +11,8 @@ import { sessionOf } from "@earendil-works/pi-roam/v1";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { SessionHere, type SessionTabs } from "@earendil-works/pi-roam/v1/web/coding";
 import { useDrawnPage } from "@earendil-works/pi-roam/v1/web/kit";
+import { SubagentsBar } from "@earendil-works/pi-roam/v1/web/subagents";
+import { OpenConversationProvider, useOpenConversation } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useState } from "react";
 import { SessionDetails } from "../composer/index.tsx";
 import { Outline } from "../outline/index.tsx";
@@ -37,6 +39,7 @@ export function useSessionNames() {
 /** One scroll region for the same session content on either form. */
 export function PanelContent(props: ViewsProps) {
 	const { session, place, id } = useSessionNames();
+	const openConversation = useOpenConversation();
 	const arrange = useArrangement("right");
 	const sections = [
 		{ part: "frame.details", content: <SessionDetails /> },
@@ -48,13 +51,28 @@ export function PanelContent(props: ViewsProps) {
 			<div className={styles.names}>
 				{place}
 				<h2>{session}</h2>
-				{props.dismiss && id ? <SessionHere session={id} /> : null}
 			</div>
 			{arrange(sections, (item) => item.part).map(({ part, content }) => (
 				<div className={styles.section} key={part}>
 					{content}
 				</div>
 			))}
+			{props.dismiss && id ? (
+				<div className={styles.people}>
+					{/* Leave the sheet's history entry before replacing one side view with another. */}
+					{openConversation && (
+						<OpenConversationProvider
+							value={(conversation) => {
+								props.dismiss?.();
+								openConversation(conversation);
+							}}
+						>
+							<SubagentsBar session={id} />
+						</OpenConversationProvider>
+					)}
+					<SessionHere session={id} />
+				</div>
+			) : null}
 		</div>
 	);
 }
@@ -118,6 +136,7 @@ function AddView({ tabs, dismiss }: ViewsProps) {
 					{entries.map(({ part, title, icon: Icon }) => (
 						<button
 							key={part}
+							data-frame-part={part}
 							type="button"
 							onClick={() => {
 								dismiss?.();

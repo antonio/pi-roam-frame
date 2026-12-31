@@ -46,6 +46,10 @@
 	font: var(--semantic-typography-ui-primary);
 	overflow-wrap: anywhere;
 }
+/* Base UI keeps the swipe target mounted. Our flex layout must not override hidden. */
+.drawer[hidden] {
+	display: none;
+}
 .drawer {
 	inline-size: min(22rem, 89vw);
 	block-size: 100dvh;
@@ -200,4 +204,52 @@
 		line-height: 1.1rem;
 		min-inline-size: 1.1rem;
 	}
+}
+
+/* Only the phone session with its own drawer moves people into the panel.
+ * Keep Take back and all other elevation controls reachable. */
+.dock[data-frame-phone-dock] {
+	& [data-subagents-bar],
+	& [data-coding-here],
+	& > :has([data-subagents-bar], [data-coding-here]):not(:has([data-coding-elevated])) {
+		display: none;
+	}
+}
+
+.people:not(:empty) {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 0.75rem;
+	margin-block-start: 1rem;
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+	padding-block-start: 1rem;
+}
+
+.people [data-subagents-bar] {
+	flex: 1;
+}
+
+.title a {
+	color: inherit;
+	text-decoration: none;
+}
+
+/* Chrome hides titles narrower than 4rem. Reserve that minimum only for the recovery link. */
+[data-standalone-phone-bar] [data-title-bar-slot="title"]:has(.title a) {
+	min-inline-size: 4rem;
+}
+
+/* When a quote is selected, the host drawer yields the drag. Keep the browser
+ * from navigating forward to the previous settings sheet instead. Nested
+ * horizontal scroll containers still own their own touch actions. */
+[data-attach-drop]:has([data-frame-phone-dock] [data-frame-quote]) [data-transcript-scroller] {
+	touch-action: pan-y pinch-zoom;
+}
+
+[data-coding-drawer-kept] [data-coding-rail-foot] [data-account] {
+	padding: 0;
+	inline-size: 44px;
+	block-size: 44px;
 }

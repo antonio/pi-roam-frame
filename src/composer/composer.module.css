@@ -71,13 +71,6 @@
 		border-radius: 1.25rem;
 	}
 
-	/* Keep real presence and subagent activity visible, but put the idle Share action in the panel. */
-	[data-coding-area]
-		[data-main-foot]:has(.tools)
-		> :has([data-coding-here-share]):not(:has([data-subagents-bar], [data-coding-elevated])) {
-		display: none;
-	}
-
 	[data-composer-field]:has(.tools) > :has(.tools) {
 		flex-wrap: wrap;
 		row-gap: 0;

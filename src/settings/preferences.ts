@@ -22,3 +22,9 @@ export const sections = {
 	right: group("frame-right"),
 	add: group("frame-add"),
 };
+
+/** Independent preferences let either opener be restored without overwriting the other device's choice. */
+export const phoneButtons = {
+	left: frame.preference<boolean>("phone-left-button", { version: 1, schema: bool(), default: true }),
+	right: frame.preference<boolean>("phone-right-button", { version: 1, schema: bool(), default: true }),
+};
