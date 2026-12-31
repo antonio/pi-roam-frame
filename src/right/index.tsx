@@ -19,12 +19,19 @@ import {
 	TitleBarView,
 	type TitleBarViewProps,
 } from "@earendil-works/pi-roam/v1/web/chrome";
-import { SessionStripView, type SessionTabs, useSessionTabs } from "@earendil-works/pi-roam/v1/web/coding";
+import {
+	CodingScreenTitle,
+	type CodingScreenTitleProps,
+	SessionStripView,
+	type SessionTabs,
+	useSessionTabs,
+} from "@earendil-works/pi-roam/v1/web/coding";
 import { useDrawingApp, useHostedView } from "@earendil-works/pi-roam/v1/web/kit";
 import { TranscriptColumn, TranscriptDock, type TranscriptDockProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useEffect, useId, useRef, useState } from "react";
 import { frame } from "../../plugin.ts";
 
+import { Inbox } from "./inbox.tsx";
 import { isChatDock, returnTarget } from "./model.ts";
 import styles from "./right.module.css";
 import { PanelContent, useSessionNames, Views } from "./views.tsx";
@@ -40,7 +47,25 @@ export function registerRight(self: FacetSelf) {
 		componentOf(TranscriptDock, Dock, { replaces: true }),
 		componentOf(SessionStripView, Strip, { replaces: true }),
 		componentOf(TitleBarView, Bar, { replaces: true }),
+		componentOf(CodingScreenTitle, ScreenTitle, { replaces: true }),
 	]);
+}
+
+/** Reserve the narrow title for the session. The drawer gives both names in full. */
+function ScreenTitle({ shows, BuiltIn }: CodingScreenTitleProps) {
+	const { session } = useSessionNames();
+	const phone = useNarrowViewport();
+	return phone && session && shows.kind === "session" ? (
+		<TitleBarTitle
+			title={
+				<span className={styles.title} data-coding-title="session">
+					{session}
+				</span>
+			}
+		/>
+	) : (
+		<BuiltIn shows={shows} />
+	);
 }
 
 /** Keep Chrome's title, folding, status, navigation and account. Pin only our own item at the end. */
@@ -106,6 +131,7 @@ function Desktop({ tabs }: TabsProps) {
 		<>
 			{session ? <TitleBarTitle title={<span className={styles.title}>{session}</span>} /> : null}
 			<TitleBarItem id={itemId}>
+				<Inbox />
 				<button
 					type="button"
 					className={styles.control}
@@ -150,6 +176,7 @@ function Phone({ tabs, local = false }: TabsProps & { readonly local?: boolean }
 				</button>
 			) : null}
 
+			{local ? null : <Inbox />}
 			<button
 				ref={trigger}
 				type="button"
