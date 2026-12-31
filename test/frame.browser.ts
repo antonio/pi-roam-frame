@@ -431,7 +431,15 @@ test("an installed section follows phone preferences across reloads", { timeout:
 	await page.open(address);
 	await browser.click("[data-title-bar] [data-account]");
 	await browser.click('[data-me-section="interface"]');
-	await browser.click(`${label} [aria-label="Reset fixture.garden.apps visibility"]`);
+	const reset = `${label} [aria-label="Reset fixture.garden.apps visibility"]`;
+	await browser.wait(
+		`document.querySelector('${reset}') && !document.getAnimations().some(a=>a.playState==='running' && a.effect?.getTiming().iterations!==Infinity)`,
+	);
+	await browser.evaluate(`document.querySelector('${reset}').scrollIntoView({block:'center'})`);
+	await browser.settled(reset);
+	await browser.screenshot("previews/phone-settings.png");
+	await browser.click(reset);
+	await browser.screenshot("previews/reset.png");
 	await browser.wait(`document.querySelector('${label} input:checked')`);
 	await page.open(address);
 	await browser.click("[data-coding-rail-open]");
