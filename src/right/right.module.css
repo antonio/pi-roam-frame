@@ -240,3 +240,10 @@
 [data-standalone-phone-bar] [data-title-bar-slot="title"]:has(.title a) {
 	min-inline-size: 4rem;
 }
+
+/* When a quote is selected, the host drawer yields the drag. Keep the browser
+ * from navigating forward to the previous settings sheet instead. Nested
+ * horizontal scroll containers still own their own touch actions. */
+[data-attach-drop]:has([data-frame-phone-dock] [data-frame-quote]) [data-transcript-scroller] {
+	touch-action: pan-y pinch-zoom;
+}

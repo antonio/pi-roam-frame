@@ -464,8 +464,11 @@ test("phone drawers stay reachable without their buttons", { timeout: 120_000 },
 	await browser.screenshot("previews/selected-before-swipe.png");
 	assert.equal(await browser.evaluate("getSelection().toString()"), passage, "selection settled before swipe");
 	await browser.settled("[data-frame-quote]");
+	const pageState = `({ index:navigation.currentEntry.index, modal:new URLSearchParams(location.search).get("modal"), overscroll:getComputedStyle(document.documentElement).overscrollBehaviorX })`;
+	const before = await browser.evaluate(pageState);
 	await browser.swipe(end, y, start, y);
 	await browser.screenshot("previews/selected-after-swipe.png");
+	assert.deepEqual(await browser.evaluate(pageState), before, "a selected passage stays in the same view");
 	assert.equal(await browser.evaluate("getSelection().toString()"), passage, "selection after swipe");
 	await browser.settled("[data-frame-quote]");
 	assert.equal(await visible(browser, close), false);
@@ -529,7 +532,9 @@ test("phone session panel offers the session's subagents and Share", { timeout: 
 	await browser.settled(panel);
 	await browser.click(`${panel} ${summary}`);
 	const row = '[data-subagents-list] [data-subagents-row="sprinkler"]';
+	await browser.settled("[data-subagents-list]");
 	await browser.settled(row);
+	await browser.screenshot("previews/subagents.png");
 	await browser.click(`${row} > button`);
 	await browser.settled("[data-subagents-pane]");
 	assert.equal(await visible(browser, panel), false);
