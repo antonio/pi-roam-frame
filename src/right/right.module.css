@@ -1,0 +1,203 @@
+/* TranscriptDock's documented foot includes the composer's own 6px, so reserve only the remainder. */
+.dock {
+	--room: 16px;
+	display: flex;
+	position: relative;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding-block-end: max(calc(var(--room) - 6px), var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+}
+@container (inline-size <= 42rem) {
+	@media (pointer: coarse) {
+		.dock {
+			--room: 24px;
+		}
+	}
+}
+@media (pointer: coarse) and (not (any-pointer: fine)) {
+	.dock:has([data-composer][data-keyboard-up] [data-composer-field]:focus-within) {
+		padding-block-end: 0;
+	}
+}
+
+/* Only the area containing this portal changes layout. The host owns its entire first column. */
+:has(> aside.panel) {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) min(42%, 18rem);
+	grid-template-rows: minmax(0, 1fr);
+}
+.panel {
+	grid-column: 2;
+	grid-row: 1;
+	min-inline-size: 0;
+	margin-block-start: var(--title-row-block-size, 0px);
+	border-inline-start: 1px solid var(--semantic-color-border-secondary);
+	background: var(--semantic-color-background-canvas);
+}
+.panel,
+.drawer {
+	display: flex;
+	flex-direction: column;
+	overflow: auto;
+	overscroll-behavior: contain;
+	padding: 0.875rem;
+	padding-block-end: max(1rem, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+	overflow-wrap: anywhere;
+}
+.drawer {
+	inline-size: min(22rem, 89vw);
+	block-size: 100dvh;
+	padding-block-start: max(
+		0.875rem,
+		var(--safe-area-inset-top, env(safe-area-inset-top, 0px)),
+		calc(var(--titlebar-area-y, 0px) + var(--titlebar-area-height, 0px))
+	);
+	padding-inline-end: max(0.875rem, var(--safe-area-inset-right, env(safe-area-inset-right, 0px)));
+	border-radius: 0;
+}
+.content,
+.views,
+.head {
+	flex: none;
+}
+.head,
+.tools,
+.row {
+	display: flex;
+	align-items: center;
+}
+.head {
+	justify-content: space-between;
+	margin-block-end: 0.875rem;
+}
+.names,
+.views h3,
+.row small {
+	font: var(--semantic-typography-ui-secondary);
+	color: var(--semantic-color-text-secondary);
+}
+.title {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.names h2 {
+	font: var(--semantic-typography-ui-primary);
+	color: var(--semantic-color-text-primary);
+	font-weight: 600;
+	margin: 0.25rem 0 0;
+}
+.section:not(:empty) {
+	margin-block-start: 1rem;
+	padding-block-start: 1rem;
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+}
+.views h3 {
+	margin: 0 0 0.5rem;
+	font-weight: 600;
+}
+.views button,
+.control,
+.add summary {
+	color: inherit;
+	background: transparent;
+	border: 0;
+	padding: 0.375rem;
+	cursor: pointer;
+	border-radius: 0.5rem;
+	text-align: start;
+	font: var(--semantic-typography-ui-primary);
+}
+.control,
+.views button {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.375rem;
+	min-inline-size: 2rem;
+	min-block-size: 2rem;
+}
+.views button:first-child,
+.add button {
+	flex: 1;
+	justify-content: start;
+	min-inline-size: 0;
+	width: 100%;
+}
+.views button span {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+.views button svg,
+.control svg {
+	flex: none;
+	inline-size: 1.2rem;
+	block-size: 1.2rem;
+}
+.mirror {
+	transform: scaleX(-1);
+}
+.views button[aria-current],
+.control[aria-expanded="true"] {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+	font-weight: 600;
+}
+@media (hover: hover) {
+	.control:hover,
+	.views button:hover,
+	.add summary:hover {
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	}
+}
+.control:focus-visible,
+.views button:focus-visible,
+.add summary:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-halo);
+	outline-offset: -2px;
+}
+.add {
+	margin-block-start: 0.5rem;
+}
+.badge {
+	border-radius: 1em;
+	min-inline-size: 1.25rem;
+	padding-inline: 0.25rem;
+	text-align: center;
+	background: var(--semantic-color-background-fill-primary-information);
+	color: var(--semantic-color-text-on-primary-fill);
+	font: var(--semantic-typography-ui-secondary);
+}
+@media (width < 48rem) {
+	.caption {
+		display: none;
+	}
+	.tools .control,
+	.drawer .control,
+	.drawer .views button,
+	.drawer .add summary {
+		min-block-size: 44px;
+	}
+	.tools .control,
+	.drawer .control,
+	.drawer .row button:not(:first-child) {
+		min-inline-size: 44px;
+	}
+	.tools .control {
+		position: relative;
+	}
+	.tools .control svg {
+		inline-size: 20px;
+		block-size: 20px;
+	}
+	.tools .badge {
+		position: absolute;
+		inset-block-start: 0;
+		inset-inline-end: 0;
+		font-size: 0.75rem;
+		line-height: 1.1rem;
+		min-inline-size: 1.1rem;
+	}
+}
