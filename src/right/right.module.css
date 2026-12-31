@@ -101,7 +101,7 @@
 }
 .views button,
 .control,
-.add summary {
+[data-frame-add] {
 	color: inherit;
 	background: transparent;
 	border: 0;
@@ -148,13 +148,13 @@
 @media (hover: hover) {
 	.control:hover,
 	.views button:hover,
-	.add summary:hover {
+	[data-frame-add]:hover {
 		background: var(--semantic-color-background-fill-ghost-neutral-hover);
 	}
 }
 .control:focus-visible,
 .views button:focus-visible,
-.add summary:focus-visible {
+[data-frame-add]:focus-visible {
 	outline: 2px solid var(--semantic-color-focus-halo);
 	outline-offset: -2px;
 }
@@ -177,7 +177,7 @@
 	.tools .control,
 	.drawer .control,
 	.drawer .views button,
-	.drawer .add summary {
+	.drawer [data-frame-add] {
 		min-block-size: 44px;
 	}
 	.tools .control,

@@ -175,7 +175,7 @@ test("session controls follow the same chat across desktop and phone", { timeout
 	await browser.wait(`!document.querySelector('${panel}')`);
 	await browser.settled(".frame-palette [data-command-menu-button]");
 	await browser.click('[aria-label="Show session panel"]');
-	await browser.settled(`${panel} [aria-label="Open views"] summary`);
+	await browser.settled(`${panel} [aria-label="Open views"] [data-frame-add]`);
 	await browser.type(editor, "Draft for the garden");
 	await browser.size(PHONE);
 	const trigger = 'button[aria-label="Open session panel"]';
@@ -190,17 +190,17 @@ test("session controls follow the same chat across desktop and phone", { timeout
 	await browser.click(trigger);
 	await browser.settled('[role="dialog"]:has([aria-label="Close session panel"])');
 	const views = '[aria-label="Open views"]';
-	await browser.settled(`${views} summary`);
-	await browser.click(`${views} summary`);
+	await browser.settled(`${views} [data-frame-add]`);
+	await browser.click(`${views} [data-frame-add]`);
 	await browser.screenshot("previews/adding.png");
 	assert.equal(
-		await browser.evaluate(`document.querySelector('${views} details')?.open`),
+		await browser.evaluate(`document.querySelector('${views} [data-frame-add]')?.ariaExpanded === 'true'`),
 		true,
 		await browser.text(views),
 	);
-	await browser.wait(`!document.querySelector('${views} details p')`);
+	await browser.wait(`!document.querySelector('${views} [data-frame-choices] p')`);
 	assert.match(await browser.text(views), /Watering plan/);
-	const plan = `[...document.querySelectorAll('${views} details button')].find(button => button.querySelector('span')?.textContent === 'Watering plan')`;
+	const plan = `[...document.querySelectorAll('${views} [data-frame-choices] button')].find(button => button.querySelector('span')?.textContent === 'Watering plan')`;
 	await browser.wait(`${plan}?.checkVisibility({ visibilityProperty: true, opacityProperty: true })`);
 	await browser.evaluate(`${plan}.focus()`);
 	await browser.enter();

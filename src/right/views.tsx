@@ -9,6 +9,7 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import type { SessionTabs } from "@earendil-works/pi-roam/v1/web/coding";
 import { useDrawnPage } from "@earendil-works/pi-roam/v1/web/kit";
+import { useState } from "react";
 import { useArrangement } from "../settings/index.tsx";
 import styles from "./right.module.css";
 
@@ -91,57 +92,65 @@ export function Views({ tabs, dismiss }: ViewsProps) {
 
 /** Only Coding's eligible entries and unopened things; keep creation behind its own capability. */
 function AddView({ tabs, dismiss }: ViewsProps) {
+	const [open, setOpen] = useState(false);
 	const { things, make } = tabs;
 	const arrange = useArrangement("right");
 	const entries = arrange(tabs.entries, (item) => item.part);
 	if (entries.length === 0 && things.kind === "ready" && things.rows.length === 0 && !make) return null;
 	return (
-		<details className={styles.add}>
-			<summary>Add view</summary>
-			{entries.map(({ part, title, icon: Icon }) => (
-				<button
-					key={part}
-					type="button"
-					onClick={() => {
-						dismiss?.();
-						tabs.open({ kind: "part", part });
-					}}
-				>
-					<Icon />
-					<span>{title}</span>
-				</button>
-			))}
-			{things.kind === "loading" ? (
-				<p>Loading things…</p>
-			) : things.kind === "failed" ? (
-				<p role="alert">{things.error}</p>
-			) : (
-				things.rows.map(({ thing, name }) => (
-					<button
-						key={thing}
-						type="button"
-						onClick={() => {
-							dismiss?.();
-							tabs.open({ kind: "thing", thing });
-						}}
-					>
-						<DescriptionIcon />
-						<span>{name}</span>
-					</button>
-				))
+		<div className={styles.add}>
+			<button type="button" aria-expanded={open} data-frame-add="" onClick={() => setOpen(!open)}>
+				<AddIcon />
+				Add view
+			</button>
+			{open && (
+				<div data-frame-choices="">
+					{entries.map(({ part, title, icon: Icon }) => (
+						<button
+							key={part}
+							type="button"
+							onClick={() => {
+								dismiss?.();
+								tabs.open({ kind: "part", part });
+							}}
+						>
+							<Icon />
+							<span>{title}</span>
+						</button>
+					))}
+					{things.kind === "loading" ? (
+						<p>Loading things…</p>
+					) : things.kind === "failed" ? (
+						<p role="alert">{things.error}</p>
+					) : (
+						things.rows.map(({ thing, name }) => (
+							<button
+								key={thing}
+								type="button"
+								onClick={() => {
+									dismiss?.();
+									tabs.open({ kind: "thing", thing });
+								}}
+							>
+								<DescriptionIcon />
+								<span>{name}</span>
+							</button>
+						))
+					)}
+					{make ? (
+						<button
+							type="button"
+							onClick={() => {
+								dismiss?.();
+								make();
+							}}
+						>
+							<AddIcon />
+							New thing…
+						</button>
+					) : null}
+				</div>
 			)}
-			{make ? (
-				<button
-					type="button"
-					onClick={() => {
-						dismiss?.();
-						make();
-					}}
-				>
-					<AddIcon />
-					New thing…
-				</button>
-			) : null}
-		</details>
+		</div>
 	);
 }
